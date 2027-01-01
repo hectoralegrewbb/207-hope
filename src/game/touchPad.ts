@@ -5,6 +5,7 @@ import { NEON, PAL } from "@/core/palette";
 import { bake, outlined, type Sprite } from "@/core/pixelArt";
 import { weaponIcon } from "@/art/gary/weapons";
 import { RIFLE } from "@/game/arsenal";
+import { canReach } from "@/game/pack";
 import type { World } from "@/game/world";
 
 /**
@@ -110,7 +111,7 @@ export function drawPad(g: G, pad: Pad, stick: Stick, held: (a: Action) => boole
   const { gary, capsule } = w;
   const gun = RIFLE[gary.mode];
   const ready = gary.ammo >= gun.cost;
-  const near = Math.abs(capsule.body.x - gary.body.x) < 22 && Math.abs(capsule.body.y - gary.body.y) < 18;
+  const near = canReach(w);
   const at: Partial<Record<Action, Rect>> = { ...pad.buttons, ...pad.cross };
   const knob = (action: keyof Pad["buttons"] | Way, fill: [string, string], edge: string, img: HTMLCanvasElement, scale = 1, dim = false) => {
     const r = at[action]!;

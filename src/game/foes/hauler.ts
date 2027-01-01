@@ -59,8 +59,8 @@ export function createHauler(s: Spawn): Foe {
       }
       const open = exposed(capsule) && capsule.state !== "stolen";
       const side = body.x < w.gary.body.x ? -1 : 1;
-      // mientras Gary la lleva encima, ronda cerca
-      const to = open ? { x: box.x, y: box.y - box.h - ROPE } : { x: w.gary.body.x + side * (58 + Math.sin(t) * 22), y: w.gary.body.y - 104 + Math.sin(t * 1.4) * 8 };
+      // mientras Gary la lleva encima, ronda cerca; en una emboscada, sin salirse: afuera no se le puede tirar
+      const to = open ? { x: box.x, y: box.y - box.h - ROPE } : { x: clamp(w.gary.body.x + side * (58 + Math.sin(t) * 22), w.bounds.from + 20, w.bounds.to - 20), y: w.gary.body.y - 104 + Math.sin(t * 1.4) * 8 };
       const rush = open ? 1.5 : 1;
       body.vx += clamp((to.x - body.x) * 5, -130, 130) * dt * 2.6 * rush;
       body.vy += clamp((to.y - body.y) * 5, -100, 100) * dt * 2.6 * rush;
