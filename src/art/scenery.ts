@@ -8,6 +8,7 @@ import { paintRoom } from "@/art/roomArt";
 import { paintBlock, paintDecor, paintLedge } from "@/art/streetArt";
 import { drawTower } from "@/art/town/facade";
 import { drawShops } from "@/art/town/shops";
+import { isSewer, paintSewer } from "@/art/under/sewerArt";
 import { isSubway, paintSubway } from "@/art/under/subwayArt";
 import type { LevelPlan, Room } from "@/levels/types";
 
@@ -18,7 +19,7 @@ const CHUNK = 320;
 const SPILL = 60;
 
 /** Cada lugar lo pinta quien sabe de ese lugar. */
-const paintPlace = (g: G, r: Room) => (!r.made ? paintRoom(g, r) : isHull(r.made) ? paintHull(g, r) : isSubway(r.made) ? paintSubway(g, r) : undefined);
+const paintPlace = (g: G, r: Room) => (!r.made ? paintRoom(g, r) : isHull(r.made) ? paintHull(g, r) : isSubway(r.made) ? paintSubway(g, r) : isSewer(r.made) ? paintSewer(g, r) : undefined);
 
 export type Scenery = {
   draw: (g: G, camX: number, camY: number, viewW: number) => void;

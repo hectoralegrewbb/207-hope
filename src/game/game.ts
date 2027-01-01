@@ -237,7 +237,7 @@ export function startGame(root: HTMLElement) {
     if (world.lost && world.lost.age > RETRY_AFTER) play(world.progress());
     else if (world.won > endAfter()) finish();
   }
-  const endAfter = () => (world.boarded ? END_AFTER.launched : world.plan.exit === undefined ? END_AFTER.free : END_AFTER.walk);
+  const endAfter = () => (world.boarded ? END_AFTER.launched : world.plan.exit === undefined && !world.plan.hatch ? END_AFTER.free : END_AFTER.walk);
 
   function stepScene(dt: number) {
     const s = scene!;

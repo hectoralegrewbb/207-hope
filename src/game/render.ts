@@ -23,7 +23,7 @@ import { muzzleOf, type Gary } from "@/game/gary";
 import { drawBeaconMark, drawDark, drawFlags, drawHelpMarks, drawLamps, drawLanding, drawMates, drawRain, frontLights } from "@/game/frontView";
 import { CORE_LIFE, ROUND_LIFE } from "@/game/items";
 import { drawClimb, drawShip, drawShipOver, shipLights } from "@/game/shipView";
-import { drawRun, drawUnderOver, drawUnderThings, underLights } from "@/game/underView";
+import { drawFront, drawPools, drawRun, drawUnderOver, drawUnderThings, underLights } from "@/game/underView";
 import { drawCapsuleMark, glowOf, type World } from "@/game/world";
 import type { LevelPlan } from "@/levels/types";
 
@@ -46,7 +46,7 @@ export function stateOf(p: Gary): GaryState {
 }
 
 /** Está a la vista, la lleven o no. */
-const shownCapsule = (c: Capsule) => inPlay(c) || c.state === "waiting";
+const shownCapsule = (c: Capsule) => inPlay(c) || c.state === "waiting" || c.state === "adrift";
 
 export type Stage = { scenery: Scenery; draw: (g: G, w: World, t: number, dt: number) => void };
 
@@ -62,6 +62,8 @@ export function createStage(plan: LevelPlan): Stage {
   const windows = plan.rooms.filter((r) => !r.made).flatMap(roomWindows);
   const lamps = plan.rooms.filter((r) => isHull(r.made)).flatMap(lampsOf);
   let ambient = plan.sky.light;
+  /** Cuánto la tapa con el cuerpo. */
+  let cover = 0;
 
   function lightsOf(w: World, t: number): Light[] {
     const { x, w: vw } = w.view;
@@ -72,7 +74,8 @@ export function createStage(plan: LevelPlan): Stage {
     const out: Light[] = [{ x: gary.body.x + gary.dir * 4, y: gary.body.y - 14, ...own, tint: "gold" }, ...w.shots.lights(), ...w.barrage.lights(), ...w.effects.lights(), ...frontLights(w), ...shipLights(w), ...underLights(w)];
     const above = w.lift?.above ?? 0;
     for (const q of lamps) if (near(q.x, q.r)) out.push(above ? { ...q, y: q.y - above } : q);
-    if (shownCapsule(capsule)) out.push({ x: capsule.body.x, y: capsule.body.y - 15, r: 34 + glow * 60 + podBeat(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit }) * 9, a: 0.5 + glow * 0.42, tint: "ember" });
+    const open = 1 - cover * 0.62;
+    if (shownCapsule(capsule)) out.push({ x: capsule.body.x, y: capsule.body.y - 15, r: (34 + glow * 60) * open + podBeat(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit }) * 9, a: (0.5 + glow * 0.42) * (1 - cover * 0.3), tint: "ember" });
     for (const f of w.foes) out.push(...f.lights());
     for (const f of plan.fires) if (near(f.x, 70)) out.push({ x: f.x, y: f.y - 6, r: 44 + f.size * 1.6 + Math.sin(t * 9 + f.x) * 4, a: 0.78, tint: "ember" });
     for (const r of w.refuges) if (r.made === "fire" && near(r.x, 100)) out.push(r.lit ? { x: r.x, y: r.y - 16, r: 86 + Math.sin(t * 8 + r.x) * 4, a: 0.85, tint: "gold" } : { x: r.x, y: r.y - 16, r: 26, a: 0.5, tint: "gold" });
@@ -144,6 +147,7 @@ export function createStage(plan: LevelPlan): Stage {
       const { body } = w.gary;
       // la nave recién está ahí cuando el montacargas llega; y adentro, caerse en un hueco no cambia la luz
       const room = w.lift && !w.lift.arrived ? undefined : plan.rooms.find((r) => body.x >= r.x && body.x < r.x + r.w && (r.made || (body.y > r.y && body.y <= r.y + r.h + 4)));
+      cover = chase(cover, w.gary.low && w.gary.loaded ? 1 : 0, 8, dt);
       ambient = chase(ambient, room ? room.light : w.sky.light, 4, dt);
 
       const rise = Math.round(w.lift?.rise ?? plan.altitude ?? 0);
@@ -154,6 +158,7 @@ export function createStage(plan: LevelPlan): Stage {
         drawRain(g, w, plan.ground - camY, view.w);
       }
       drawRun(g, w, camX, camY);
+      drawPools(g, w, camX, camY, t);
       if (town && w.lift!.road < 520 && !w.lift!.arrived) town.draw(g, camX, camY - Math.round(w.lift!.road), view.w);
       drawClimb(g, w, camX, camY);
       if (station && w.ride!.road < 1400) station.draw(g, camX + Math.round(w.ride!.road), camY, view.w);
@@ -162,6 +167,7 @@ export function createStage(plan: LevelPlan): Stage {
       drawShip(g, w, camX, camY, t);
       drawThings(g, w, camX, camY, t);
       drawPeople(g, w, camX, camY, t, dt);
+      drawFront(g, w, camX, camY, t);
       w.effects.drawUnder(g, camX, camY);
       lighting.resize(view.w, view.h);
       const lights = lightsOf(w, t);

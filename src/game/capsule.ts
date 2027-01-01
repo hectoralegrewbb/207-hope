@@ -3,8 +3,8 @@ import { createBody, moveBody, type Body, type Land } from "@/game/body";
 
 /** La última cápsula. Gary la carga o la apoya; los robots la rompen o se la llevan. */
 
-/** `none`: en este nivel todavía no apareció. `sealed`: está encerrada. */
-export type CapsuleState = "none" | "sealed" | "waiting" | "carried" | "placed" | "stolen";
+/** `none`: en este nivel todavía no apareció. `sealed`: está encerrada. `adrift`: se la lleva el agua. */
+export type CapsuleState = "none" | "sealed" | "adrift" | "waiting" | "carried" | "placed" | "stolen";
 export type Capsule = {
   body: Body;
   state: CapsuleState;
@@ -23,7 +23,7 @@ const GRAVITY = 900;
 const HARD_FALL = 340;
 
 const NOWHERE = { x: -999, y: -999 };
-export const createCapsule = (at: { x: number; y: number; carried?: boolean; sealed?: string } | null): Capsule => ({ body: createBody(at?.x ?? NOWHERE.x, at?.y ?? NOWHERE.y, 18, 31), state: !at ? "none" : at.carried ? "carried" : at.sealed ? "sealed" : "waiting", light: MAX_LIGHT, sinceHit: 99, tug: 0 });
+export const createCapsule = (at: { x: number; y: number; carried?: boolean; sealed?: string; adrift?: boolean } | null): Capsule => ({ body: createBody(at?.x ?? NOWHERE.x, at?.y ?? NOWHERE.y, 18, 31), state: !at ? "none" : at.carried ? "carried" : at.sealed ? "sealed" : at.adrift ? "adrift" : "waiting", light: MAX_LIGHT, sinceHit: 99, tug: 0 });
 export const powerOf = (c: Capsule) => c.light / MAX_LIGHT;
 /** Ya la encontró: cuenta para la pelea, para el tablero y para los refugios. */
 export const inPlay = (c: Capsule) => c.state === "carried" || c.state === "placed" || c.state === "stolen";
@@ -33,7 +33,7 @@ export const exposed = (c: Capsule) => c.state === "placed" || c.state === "stol
 export function stepCapsule(c: Capsule, land: Land, garyNear: boolean, dt: number): { landed: number } {
   c.sinceHit += dt;
   if (garyNear && c.light > 0 && c.sinceHit > HEAL.after) c.light = Math.min(MAX_LIGHT, c.light + (c.state === "carried" ? HEAL.carried : HEAL.near) * dt);
-  if (c.state === "none" || c.state === "sealed" || c.state === "carried" || c.state === "stolen") return { landed: 0 };
+  if (c.state === "none" || c.state === "sealed" || c.state === "adrift" || c.state === "carried" || c.state === "stolen") return { landed: 0 };
   const { body } = c;
   const was = body.grounded;
   body.vy = Math.min(420, body.vy + GRAVITY * dt);

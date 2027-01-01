@@ -87,7 +87,7 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
       }
       if (phase === "walk") guard = goTo(guard, 1, dt * 4);
       // al vacío no se tira
-      if (goal && w.plan.deep && body.grounded && !floorAt(w.land, body.x + Math.sign(goal) * 10, body.y)) goal = body.vx = 0;
+      if (goal && (w.plan.deep || w.water.pools.length) && body.grounded && !floorAt(w.land, body.x + Math.sign(goal) * 10, body.y)) goal = body.vx = 0;
       body.vx = goTo(body.vx, goal, 420 * dt);
       // los cascotes los sube saltando
       if (body.wall && body.grounded && phase === "walk" && goal) body.vy = -190;

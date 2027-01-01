@@ -5,15 +5,16 @@ import type { Tower } from "@/art/town/facade";
 
 /** Lo que frena por todos lados. */
 export type BlockMade = "street" | "concrete" | "rubble" | "wall" | "barricade" | "deck" | "steps" | "hull" | "ceiling" | "lift" | UnderBlock;
-/** Bajo tierra: andén, vía, bóveda, azulejos, y el tren de obra con su mampara. */
-export type UnderBlock = "platform" | "track" | "vault" | "tiles" | "car" | "bulkhead";
+/** Bajo tierra: andén, vía, bóveda, azulejos, y el tren de obra con su mampara. En las cloacas: piedra, techo y pared. */
+export type UnderBlock = "platform" | "track" | "vault" | "tiles" | "car" | "bulkhead" | "stone" | "arch" | "pier";
 export type Block = Rect & { made: BlockMade };
 /** Se pisa desde arriba y se atraviesa desde abajo. `none`: el dibujo ya lo pone otra cosa, como el techo de un colectivo. */
-export type LedgeMade = "plank" | "balcony" | "floor" | "girder" | "grate" | "none";
+export type LedgeMade = "plank" | "balcony" | "floor" | "girder" | "grate" | "none" | "grille" | "duct";
 export type Ledge = { x: number; y: number; w: number; made: LedgeMade };
 
-export type DecorKind = "bus" | "burntBus" | "busstop" | "newsstand" | "lamppost" | "phone" | "streetclock" | "truck" | "grave" | "fallenBot" | "subway" | "column" | "flag" | "car" | "carFlip" | "tree" | "trap" | "obelisk" | "fountain" | "cargo" | "racks" | "pedestal" | "escapePod" | SubwayThing;
+export type DecorKind = "bus" | "burntBus" | "busstop" | "newsstand" | "lamppost" | "phone" | "streetclock" | "truck" | "grave" | "fallenBot" | "subway" | "column" | "flag" | "car" | "carFlip" | "tree" | "trap" | "obelisk" | "fountain" | "cargo" | "racks" | "pedestal" | "escapePod" | SubwayThing | SewerThing;
 export type SubwayThing = "wagon" | "turnstile" | "booth" | "netmap" | "signal" | "bench" | "table" | "cot" | "helmets";
+export type SewerThing = "spout" | "bars" | "wheel" | "drum";
 export type Decor = { kind: DecorKind; x: number; y: number; flip?: boolean };
 /** Un tramo del puente: el cable va de una torre a otra y de ahí cuelga la calle. `up`: altura de las torres; `sag`, a cuánto baja. */
 export type Span = { from: number; to: number; up: number; sag: number };
@@ -26,7 +27,8 @@ export type Sky = { dawn: number; light: number; beams: number; heart?: boolean 
 /** Un lugar cerrado: tapa el cielo y baja la luz. Si no dice qué es, es un departamento. */
 export type HullRoom = "dock" | "hangar" | "line" | "tunnel" | "chamber" | "bay";
 export type SubwayRoom = "station" | "tube" | "camp";
-export type Room = Rect & { light: number; seed: number; made?: HullRoom | SubwayRoom };
+export type SewerRoom = "vaultway" | "pipe" | "cistern" | "shaft";
+export type Room = Rect & { light: number; seed: number; made?: HullRoom | SubwayRoom | SewerRoom };
 
 // ---------- máquinas ----------
 
@@ -34,8 +36,8 @@ export type Room = Rect & { light: number; seed: number; made?: HullRoom | Subwa
 export type BeltPlan = { x: number; y: number; w: number; speed: number };
 /** Prensa: baja de golpe una vez por vuelta. `at`: en qué parte de la vuelta arranca, de 0 a 1. */
 export type PressPlan = { x: number; y: number; w: number; every: number; at: number };
-/** Láser de piso a techo, que se prende y se apaga. */
-export type LaserPlan = { x: number; y: number; h: number; on: number; off: number; at: number };
+/** Láser de piso a techo, que se prende y se apaga. `spill`: en vez de un láser, un chorro de agua contaminada. */
+export type LaserPlan = { x: number; y: number; h: number; on: number; off: number; at: number; spill?: boolean };
 /**
  * Tapa el paso. `door`: chapa. `barrier`: energía, se ve a través. Hay dos que no frenan a nadie: `vault`, la que guarda la
  * cápsula, y `hatch`, la puerta de la de escape.
@@ -48,6 +50,16 @@ export type LiftPlan = { from: number; to: number; time: number; town: Tower[] }
 /** Toma de energía: la cápsula apoyada ahí la carga en `time` segundos, y al terminar abre `opens`. */
 export type SocketPlan = { id: string; x: number; y: number; time: number; opens?: string };
 export type MachinesPlan = { belts?: BeltPlan[]; presses?: PressPlan[]; lasers?: LaserPlan[]; gates?: GatePlan[]; consoles?: ConsolePlan[]; sockets?: SocketPlan[] };
+
+// ---------- agua ----------
+
+/** Agua contaminada, de `y` para abajo. `drain`: con esa toma cargada, baja hasta ahí. */
+export type PoolPlan = { from: number; to: number; y: number; drain?: { socket: string; y: number } };
+/** El canal que corre por delante y se lleva la cápsula. `shore`: dónde encalla. */
+export type CanalPlan = { from: number; to: number; y: number; shore: number };
+/** La crecida: cuando Gary pasa `at`, el agua sube de `y` a `top`, entre `from` y `to`. `gate` se cierra atrás. `up`: a qué altura del piso aparece cada grupo. */
+export type FloodPlan = { at: number; from: number; to: number; y: number; top: number; gate?: string; foes: { up: number; foes: Spawn[] }[] };
+export type WaterPlan = { pools?: PoolPlan[]; canal?: CanalPlan; flood?: FloodPlan };
 
 // ---------- trenes ----------
 
@@ -68,7 +80,7 @@ export type FarewellPlan =
   | { kind: "launch"; look: number; console: number; pod: number };
 export type Fire = { x: number; y: number; size: number };
 
-export type RobotKind = "guard" | "shield" | "drone" | "hauler" | "mine" | "walker" | "turret" | "keeper" | "sleeper" | "crawler" | "borer";
+export type RobotKind = "guard" | "shield" | "drone" | "hauler" | "mine" | "walker" | "turret" | "keeper" | "sleeper" | "crawler" | "borer" | "hunter";
 /** La baliza también recibe tiros y se rompe, pero no camina: la clava el nivel. */
 export type FoeKind = RobotKind | "beacon";
 /** `x` e `y` son el piso donde se para, o el centro si vuela. Con `sky` cae desde arriba, sea cual sea `y`. */
@@ -118,17 +130,20 @@ export type LevelPlan = {
   start: { x: number; y: number };
   /**
    * Dónde espera la cápsula. `carried`: ya la lleva. `sealed`: está atrás de esa compuerta. `opens`: lo que se abre al
-   * levantarla. Null: todavía no apareció.
+   * levantarla. `adrift`: se la lleva el canal, y ahí es donde encalla. Null: todavía no apareció.
    */
-  capsule: { x: number; y: number; carried?: boolean; sealed?: string; opens?: string } | null;
+  capsule: { x: number; y: number; carried?: boolean; sealed?: string; opens?: string; adrift?: boolean } | null;
   /** Llegar hasta acá con la cápsula encima termina el nivel. Los que no lo tienen terminan al caer la última baliza. */
   exit?: number;
+  /** Lo mismo, pero hacia arriba: la tapa por donde se sale. */
+  hatch?: { x: number; y: number };
   /** Después de la última baliza todo se cae, y hay que volver hasta acá. */
   shelter?: number;
   beacons: BeaconPlan[];
   mates: MatePlan[];
   farewells?: FarewellPlan[];
   lift?: LiftPlan;
+  water?: WaterPlan;
   trains?: TrainPlan[];
   ride?: RidePlan;
   machines?: MachinesPlan;

@@ -5,6 +5,7 @@ import { avenueArt } from "@/art/avenueArt";
 import { paintDeck, paintGirder } from "@/art/bridgeArt";
 import { cityArt, isCity } from "@/art/cityArt";
 import { paintCeiling, paintHullFloor } from "@/art/hullArt";
+import { isSewerThing, paintArch, paintDuct, paintGrille, paintPier, paintStone, sewerThing } from "@/art/under/sewerArt";
 import { isSubwayThing, paintPlatform, paintTiles, paintTrack, paintVault, subwayThing } from "@/art/under/subwayArt";
 import { paintBulkhead, paintCar } from "@/art/under/trainArt";
 import { isShip, shipArt } from "@/art/shipArt";
@@ -149,6 +150,7 @@ const apart = () => undefined;
 const BLOCKS: Record<Block["made"], (g: G, b: Block) => void> = {
   street, concrete, rubble, wall, barricade, steps, deck: paintDeck, hull: paintHullFloor, ceiling: paintCeiling, lift: apart,
   platform: paintPlatform, track: paintTrack, vault: paintVault, tiles: paintTiles, car: paintCar, bulkhead: paintBulkhead,
+  stone: paintStone, arch: paintArch, pier: paintPier,
 };
 export const paintBlock = (g: G, b: Block) => BLOCKS[b.made](g, b);
 
@@ -156,6 +158,8 @@ export function paintLedge(g: G, l: Ledge) {
   if (l.made === "none") return;
   // la pasarela también: se corta
   if (l.made === "grate") return;
+  if (l.made === "grille") return paintGrille(g, l);
+  if (l.made === "duct") return paintDuct(g, l);
   if (l.made === "girder") return paintGirder(g, l.x, l.y, l.w);
   if (l.made === "plank") {
     dot(g, l.x - 1, l.y - 1, PAL.void, l.w + 2, 6);
@@ -275,7 +279,7 @@ const OWN: Partial<Record<DecorKind, () => Sprite>> = { truck, grave, flag, fall
 const ready = new Map<DecorKind, Sprite>();
 export function decorArt(kind: DecorKind): Sprite {
   let s = ready.get(kind);
-  if (!s) ready.set(kind, (s = OWN[kind] ? OWN[kind]!() : isCity(kind) ? cityArt(kind) : isShip(kind) ? shipArt(kind) : isSubwayThing(kind) ? subwayThing(kind) : avenueArt(kind as Parameters<typeof avenueArt>[0])));
+  if (!s) ready.set(kind, (s = OWN[kind] ? OWN[kind]!() : isCity(kind) ? cityArt(kind) : isShip(kind) ? shipArt(kind) : isSubwayThing(kind) ? subwayThing(kind) : isSewerThing(kind) ? sewerThing(kind) : avenueArt(kind as Parameters<typeof avenueArt>[0])));
   return s;
 }
 /** `x` es el centro e `y`, el piso. */

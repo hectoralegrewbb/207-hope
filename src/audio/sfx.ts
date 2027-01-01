@@ -246,6 +246,11 @@ export const sfx = {
   joint(speed: number) {
     for (const at of [0, 0.085]) { noise(0.05, { gain: 0.07 * speed, freq: 520, type: "bandpass", q: 1.4, at }); tone(74, 0.07, { type: "sine", gain: 0.07 * speed, slide: -20, at }); }
   },
+  /** La crecida: un rugido de agua que se acerca. */
+  surf() {
+    noise(2.6, { gain: 0.24, freq: 180, sweep: 260, type: "lowpass", brown: true, attack: 0.5, echo: 0.3 });
+    noise(2.2, { gain: 0.05, freq: 1400, sweep: -600, type: "bandpass", q: 0.5, attack: 0.6 });
+  },
   /** Patas de chapa contra el cemento. */
   skitter() {
     for (let i = 0; i < 6; i++) noise(0.018, { gain: 0.06, freq: vary(3200, 500), type: "bandpass", q: 4, at: i * 0.045 });

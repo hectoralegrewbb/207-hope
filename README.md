@@ -39,6 +39,7 @@ Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es 
 | 4 | La nave | Montacargas, cintas, prensas, láseres y consolas. Ahí está lo que fueron a buscar. Jefe: el custodio |
 | 5 | La avenida | Con la cápsula a cuestas, hasta el subte. Jefe: máquina de guerra |
 | 6 | El subte | Túneles a oscuras, trenes que no paran, tomas de energía y un viaje en tren. Jefe: la tuneladora |
+| 7 | Las cloacas | La corriente se lleva la cápsula y hay que seguir la luz. Cazadores con reflector, agua contaminada, un desagüe y una crecida |
 
 Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 
@@ -48,6 +49,8 @@ Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 - **El escuadrón.** Unos siguen a Gary y otros cuidan un lugar. Pelean solos, pegan poco y los robots también les tiran. Si uno cae, se lo levanta con la mano: vuelve a pelear y pasa diez balas.
 - **Las máquinas de la nave.** Las prensas avisan y aplastan a todos, también a los robots. Los láseres se prenden y se apagan; rodando se cruzan igual. Las cintas arrastran. Si te caés en un hueco, volvés golpeado.
 - **Bajo tierra.** No anda nada, hasta que pasa la cápsula: las luces se prenden cerca de ella, y algunos robots que parecían muertos también. Apoyada en una toma da energía: abre una compuerta o hace andar un tren, mientras hay que defenderla. Cuando suena la bocina pasa un tren: en los nichos no toca.
+- **El agua.** La que tiene espuma rosa está contaminada: a Gary lo lastima, a los robots no. Un desagüe con su toma la baja. Y cuando crece, hay que subir.
+- **Los reflectores.** Si la luz de un cazador agarra a Gary o a la cápsula, persigue y llama a otros. Agachado, Gary la tapa con el cuerpo y no los ve.
 - **Esquivar.** Mientras rueda, a Gary le pasan los tiros; en el aire puede rodar una vez por salto. Agachado, los tiros derechos le pasan por arriba. Con la cápsula a cuestas también salta, se agacha y esquiva, con una zancada más corta.
 - **La cápsula.** A cuestas da luz, cura a Gary de a poco y ella también se recupera; pero pesa, y solo queda una mano libre, la de la Danger. Apoyada, Gary pelea suelto y con el rifle, pero los robots van por ella. A cuestas recibe los tiros que vienen de atrás.
 - **Danger:** pistola, balas sin límite, poco daño.
@@ -72,6 +75,7 @@ Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 | Vigía | Se pone arriba y tira para abajo | Tirar para arriba o correrse |
 | Baliza | No tira: llama robots del cielo | Darle hasta que se rompe; las minas también la lastiman |
 | Cargador | Engancha la cápsula apoyada y se la lleva | Romperlo antes de que salga de la pantalla |
+| Cazador | Va y viene con un reflector; si te ve, tira abanicos y trae más | Agacharse cuando pasa la luz, o tirarle para arriba cuando queda encima |
 | Mina | Corre y explota; es baja | Agacharse para darle, saltarla o alejarse |
 | Torreta | Cuelga del techo, sigue con la mira y tira cuando la línea se queda quieta | Tirar para arriba, o moverse cuando fija |
 | Apagado | Un guardia sentado contra la pared, que se despierta con la cápsula cerca | Darle antes de que se pare |
@@ -86,11 +90,11 @@ TypeScript, Vite y Canvas 2D, con el núcleo de Iluminary: la misma paleta, la l
 
 - `src/core/`: lo que no sabe de este juego. `input.ts` (teclado, joystick y táctil dicen lo mismo), `display.ts`, `lighting.ts`, `pixelArt.ts` (dibujos como matrices de letras, contorno y giro), `palette.ts` (**todo color sale de acá**), `font.ts`, `fx.ts`, `menu.ts` y `clay.ts` (figuras hechas con volúmenes, que se sombrean enteras y sin contorno).
 - `src/art/gary/`: Gary. `rig.ts` (el esqueleto), `clips.ts` (**las poses de cada movimiento**), `actor.ts` (elige qué está haciendo y pasa de una pose a otra), `body.ts` (ropa y cabeza; los ojos no se ven nunca), `weapons.ts` y `view.ts`. El mismo cuerpo, con otra ropa, viste a los demás: `src/art/soldier.ts`.
-- `src/art/`: el resto de los dibujos, sin reglas. `warSky.ts` (el cielo y cuánto día queda), `farWar.ts` (los que pelean atrás), `skyline.ts`, `scenery.ts` (hornea el fondo por tramos), `streetArt.ts`, `cityArt.ts`, `bridgeArt.ts`, `roomArt.ts`, `town/` (los edificios de Iluminary), `boom.ts` (explosiones), `beaconArt.ts`, `robotArt.ts`, `walkerArt.ts`, `keeperArt.ts` y `pod.ts` (la cápsula). De la nave: `hullArt.ts` (paredes, piso y luces), `shipArt.ts` (lo suelto), `machineArt.ts` (lo que se mueve) y `altitude.ts` (lo que se ve desde arriba). En `under/`, lo de abajo: los fondos sin cielo, el subte, los trenes y las tomas.
+- `src/art/`: el resto de los dibujos, sin reglas. `warSky.ts` (el cielo y cuánto día queda), `farWar.ts` (los que pelean atrás), `skyline.ts`, `scenery.ts` (hornea el fondo por tramos), `streetArt.ts`, `cityArt.ts`, `bridgeArt.ts`, `roomArt.ts`, `town/` (los edificios de Iluminary), `boom.ts` (explosiones), `beaconArt.ts`, `robotArt.ts`, `walkerArt.ts`, `keeperArt.ts` y `pod.ts` (la cápsula). De la nave: `hullArt.ts` (paredes, piso y luces), `shipArt.ts` (lo suelto), `machineArt.ts` (lo que se mueve) y `altitude.ts` (lo que se ve desde arriba). En `under/`, lo de abajo: los fondos sin cielo, el subte, los trenes, las cloacas, el agua y las tomas.
 - `src/game/`: las reglas.
   - `world.ts` (un paso del juego), `combat.ts` (disparar y quién lastima a quién), `gary.ts` (**movimiento y salto**), `arsenal.ts` (**las armas, las balas y qué suelta cada robot**), `shots.ts`, `items.ts`, `director.ts` (quién aparece y cuándo), `barrage.ts` (lo que cae del cielo) y `camera.ts` (**cuánto se mueve la cámara peleando y caminando**).
   - `front.ts` (balizas y faroles), `mates.ts` (**cómo pelean los compañeros**), `capsule.ts` y `pack.ts` (la cápsula y Gary), `fall.ts` (el final del nivel 3).
-  - `machines/` (cintas, prensas, láseres, compuertas, consolas y tomas), `wake.ts` (las luces que se prenden con la cápsula), `trains.ts` (los trenes que pasan), `ride.ts` (el que se maneja), `lift.ts` (el montacargas) y `farewells/` (lo que le pasa al escuadrón en la nave, un archivo por cada uno).
+  - `machines/` (cintas, prensas, láseres, compuertas, consolas y tomas), `wake.ts` (las luces que se prenden con la cápsula), `trains.ts` (los trenes que pasan), `water.ts` (el canal, lo contaminado y la crecida), `ride.ts` (el que se maneja), `lift.ts` (el montacargas) y `farewells/` (lo que le pasa al escuadrón en la nave, un archivo por cada uno).
   - `render.ts`, `frontView.ts`, `shipView.ts`, `underView.ts`, `hud.ts`, `touchPad.ts` (**los botones del celular**) y `screens.ts` dibujan; `game.ts` une todo: pantallas, niveles y bucle. `world.ts` no dibuja la escena: por eso se puede probar sin navegador.
 - `src/game/foes/`: un archivo por robot. Para sumar uno: su archivo, su nombre en `RobotKind` y su renglón en `index.ts`.
 - `src/levels/`: los niveles son datos (`types.ts`). Se arman con las piezas de `yard.ts` y el orden está en `index.ts`. Para sumar uno: su archivo y su renglón ahí.

@@ -47,7 +47,7 @@ export function drawShip(g: G, w: World, camX: number, camY: number, t: number) 
   for (const l of land.ledges) if ("made" in l && l.made === "grate" && near(w, l.x, l.w)) paintGrate(g, Math.round(l.x - camX), Math.round(l.y - camY), l.w);
   for (const b of machines.belts) if (near(w, b.x, b.w)) drawBelt(g, b.x - camX, b.y - camY, b.w, b.speed, t);
   for (const p of machines.presses) if (near(w, p.rect.x, p.rect.w)) drawPress(g, p.plan.x - camX, p.rect.y + p.rect.h - camY, p.plan.w, roofAt(w, p.plan.x) - camY, p.plan.y - camY, p.warn, t);
-  for (const l of machines.lasers) if (near(w, l.plan.x)) drawLaserEnds(g, l.plan.x - camX, l.plan.y - l.plan.h - camY, l.plan.y - camY, l.state !== "off");
+  for (const l of machines.lasers) if (!l.plan.spill && near(w, l.plan.x)) drawLaserEnds(g, l.plan.x - camX, l.plan.y - l.plan.h - camY, l.plan.y - camY, l.state !== "off");
   for (const q of machines.gates) {
     const { made, x, y, w: wide, h } = q.plan;
     if (!near(w, x, wide) || made === "hatch") continue;
@@ -85,7 +85,7 @@ function drawBoat(g: G, w: World, camX: number, camY: number, t: number) {
 /** Lo que va por encima de la oscuridad: rayos, energía y lo que se cae. */
 export function drawShipOver(g: G, w: World, camX: number, camY: number, t: number) {
   const { machines, farewells } = w;
-  for (const l of machines.lasers) if (l.state !== "off" && near(w, l.plan.x)) drawLaserBeam(g, Math.round(l.plan.x - camX), l.plan.y - l.plan.h + 6 - camY, l.plan.y - 6 - camY, LASER_HALF, l.state === "warn", t);
+  for (const l of machines.lasers) if (!l.plan.spill && l.state !== "off" && near(w, l.plan.x)) drawLaserBeam(g, Math.round(l.plan.x - camX), l.plan.y - l.plan.h + 6 - camY, l.plan.y - 6 - camY, LASER_HALF, l.state === "warn", t);
   for (const q of machines.gates) if (q.plan.made === "barrier" && near(w, q.plan.x)) drawBarrier(g, q.plan.x - camX, q.plan.y - camY, q.plan.w, q.plan.h, q.open, t);
   for (const d of farewells.debris) {
     g.save();

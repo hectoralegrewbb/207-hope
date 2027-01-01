@@ -47,9 +47,11 @@ export function createPilot(seed: number, spare = 30) {
       const c = w.machines.consoles.find((q) => !q.used && q.plan.x < w.capsule.body.x);
       return { x: c?.plan.x ?? w.capsule.body.x, y: w.plan.ground };
     }
+    if (w.capsule.state === "adrift" || w.capsule.state === "waiting") return { x: w.plan.capsule!.x, y: w.plan.capsule!.y };
     // una toma que todavía tapa el paso, o la que hace andar el tren
     const socket = w.machines.sockets.find((s) => !s.done && s.plan.x > w.gary.body.x - 200);
     if (socket && (w.plan.exit === undefined || (w.machines.gate(socket.plan.opens ?? "")?.goal ?? 1) === 0)) return { x: socket.plan.x, y: socket.plan.y };
+    if (w.plan.hatch) return w.plan.hatch;
     return w.plan.exit === undefined ? null : { x: w.plan.exit + 99, y: w.plan.ground };
   };
 
@@ -121,6 +123,20 @@ export function createPilot(seed: number, spare = 30) {
       if (Math.abs(dx) < 20 && roll() > 0.9) c.rollPressed = true;
     } else if (Math.abs(dx) < 120) { c.x = 0; if (dir !== Math.sign(dx)) c.x = dx > 0 ? 1 : -1; }
     if (body.grounded && w.shots.list.some((s) => !s.mine && s.y > body.y - 9 && Math.abs(s.x - body.x) < 34 && Math.sign(s.vx) === Math.sign(body.x - s.x))) leap(0.3);
+  }
+
+  /** El pozo: de reja en reja, sin parar, hasta la tapa. */
+  function climb(w: World, c: Command, leap: (time?: number) => void) {
+    const { body } = w.gary;
+    const { hatch } = w.plan;
+    if (body.y <= hatch!.y + 2 && body.grounded) { c.x = hatch!.x > body.x ? 1 : -1; return; }
+    const well = w.plan.water!.flood!;
+    const steps = [...w.plan.ledges, ...w.plan.blocks.filter((b) => b.y === hatch!.y)].filter((l) => l.x >= well.from - 2 && l.x + l.w <= well.to + 2);
+    if (body.grounded) rung = steps.filter((l) => l.y < body.y - 6 && body.y - l.y < 36).sort((a, b) => a.y - b.y)[0] ?? null;
+    if (!rung) { c.x = 1; return; }
+    const gap = Math.max(rung.x + 8 - body.x, 0) || Math.min(rung.x + rung.w - 8 - body.x, 0);
+    c.x = Math.abs(gap) > 1 ? (gap > 0 ? 1 : -1) : 0;
+    if (body.grounded && (Math.abs(gap) < 20 || !floorAt(w.land, body.x + c.x * 8, body.y, 4))) leap(0.45);
   }
 
   /** La tuneladora: lejos del filo, y todo lo que tenga cuando abre el ojo. */
@@ -203,7 +219,8 @@ export function createPilot(seed: number, spare = 30) {
     calm = foe ? 0 : calm + dt;
     const goal = goalOf(w);
     const fleeing = !!w.fall?.running();
-    const fighting = !!foe && !(fleeing && Math.sign(foe.body.x - body.x) !== Math.sign(goal!.x - body.x)) && (Math.abs(foe.body.x - body.x) < 190 || !!w.director.arena());
+    const climbing = gary.loaded && !!w.water.flood && w.water.flood.age >= 0;
+    const fighting = !!foe && !climbing && !(fleeing && Math.sign(foe.body.x - body.x) !== Math.sign(goal!.x - body.x)) && (Math.abs(foe.body.x - body.x) < 190 || !!w.director.arena());
     const hurt = w.squad.grim ? undefined : w.squad.list.find((m) => m.mood === "down" && !m.lost && Math.abs(m.body.x - body.x) < 70 && Math.abs(m.body.y - body.y) < 20);
 
     if (fighting && foe) {
@@ -218,9 +235,9 @@ export function createPilot(seed: number, spare = 30) {
       const shootRifle = () => { c.rifle = true; c.riflePressed = !gary.loaded; };
       if (foe.kind === "borer") fightBorer(w, c, foe, dt, shootRifle, armed);
       else if (foe.kind === "keeper") fightKeeper(w, c, foe, dt, leap, () => { if (armed) shootRifle(); else c.pistol = true; });
-      else if (foe.kind === "drone" || foe.kind === "hauler") {
+      else if (foe.kind === "drone" || foe.kind === "hauler" || foe.kind === "hunter") {
         if (Math.abs(dx) > 9) c.x = dx > 0 ? 1 : -1;
-        if (Math.abs(dx) < 13 && foe.body.y < body.y - 20) { c.up = true; c.pistol = true; }
+        if (Math.abs(dx) < (foe.kind === "hunter" ? 18 : 13) && foe.body.y < body.y - 20) { c.up = true; if (foe.kind === "hunter" && armed && !gary.loaded) shootRifle(); else c.pistol = true; }
         if (flat && Math.abs(dx) < 170) { c.up = false; c.pistol = true; c.x = dx > 0 ? 1 : -1; }
       } else if (foe.body.y < body.y - 24 || foe.body.y > body.y + 24) {
         // está en otro piso: se pone justo debajo y tira para arriba, o lo deja y sigue
@@ -261,7 +278,7 @@ export function createPilot(seed: number, spare = 30) {
       if (inCab) { c.x = -1; c.down = false; crouch = 0; }
       // la cápsula no se descuida
       if (!gary.loaded && Math.abs(body.x - capsule.body.x) > 120 && capsule.state === "placed") c.x = capsule.body.x > body.x ? 1 : -1;
-    } else if (capsule.state === "none" || capsule.state === "sealed") {
+    } else if (capsule.state === "none" || capsule.state === "sealed" || capsule.state === "adrift") {
       // sin nadie cerca: a levantar al que se cayó, y a la baliza
       if (w.machines.near(body)) c.carryPressed = true;
       else if (hurt) {
@@ -274,6 +291,7 @@ export function createPilot(seed: number, spare = 30) {
       const socket = gary.loaded && goal && w.machines.socketBy(body);
       if (socket && !socket.done) { if (Math.abs(socket.plan.x - body.x) < 12 && body.grounded && hold <= 0) { c.carryPressed = true; hold = 1; } else c.x = socket.plan.x > body.x ? 1 : -1; }
       else if (plug) c.x = Math.abs(body.x - plug.plan.x + 70) > 20 ? (plug.plan.x - 70 > body.x ? 1 : -1) : 0;
+      else if (gary.loaded && w.plan.hatch && body.x > w.plan.water!.flood!.at - 40) climb(w, c, leap);
       else if (!gary.loaded && capsule.state !== "stolen" && (capsule.state === "placed" || capsule.body.x - body.x < 140)) {
         const gap = capsule.body.x - body.x;
         if (Math.abs(gap) > 12) c.x = gap > 0 ? 1 : -1;
@@ -284,7 +302,10 @@ export function createPilot(seed: number, spare = 30) {
     }
 
     // los huecos se saltan con envión
-    if (c.x && w.plan.deep && body.grounded && !floorAt(w.land, body.x + c.x * 9, body.y, 40)) leap(0.42);
+    if (c.x && !climbing && w.plan.deep && body.grounded && !floorAt(w.land, body.x + c.x * 9, body.y, 40)) leap(0.42);
+    // y los charcos contaminados, también
+    const wet = c.x && body.grounded && w.water.pools.find((p) => p.y < w.plan.ground + 30 && (c.x > 0 ? p.plan.from - body.x < 11 && p.plan.from > body.x - 4 : body.x - p.plan.to < 11 && p.plan.to < body.x + 4));
+    if (wet) { if (wet.plan.to - wet.plan.from < 60) leap(0.45); else c.x = 0; }
     if (flee) c.x = flee as 1 | -1;
     if (tumble || (flee && roll() > 0.5)) c.rollPressed = true;
     mindMachines(w, c);

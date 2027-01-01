@@ -44,6 +44,8 @@ export const NOTICES = {
   free: "¡Zona libre!",
   retreat: "¡Al subte!",
   alarm: "¡A la salida!",
+  flood: "¡Subí!",
+  spotted: "¡Te vieron!",
 };
 
 export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", keeper: "El custodio", borer: "La tuneladora" };
@@ -74,6 +76,10 @@ export const TIPS: Record<string, { keys: string; touch: string }> = {
   train: { keys: "Cuando suena la bocina, metete en un nicho: el de la luz verde", touch: "Cuando suena la bocina, metete en un nicho: el de la luz verde" },
   crawler: { keys: "Los del techo se sueltan y saltan. Agachado te pasan por arriba", touch: "Los del techo se sueltan y saltan. Agachado te pasan por arriba" },
   ride: { keys: "La toma está adelante. Con la cápsula puesta, el tren anda", touch: "La toma está adelante. Con la cápsula puesta, el tren anda" },
+  adrift: { keys: "Se la lleva la corriente. Seguí la luz", touch: "Se la lleva la corriente. Seguí la luz" },
+  hunter: { keys: "Abajo: taparla con el cuerpo. Así el reflector no la ve", touch: "Abajo: taparla con el cuerpo. Así el reflector no la ve" },
+  foul: { keys: "El agua con espuma rosa está contaminada. Los robots la cruzan; vos no", touch: "El agua con espuma rosa está contaminada. Los robots la cruzan; vos no" },
+  drain: { keys: "Esta toma abre el desagüe", touch: "Esta toma abre el desagüe" },
   take: { keys: "E o F: cargarla", touch: "El botón de la cápsula la carga" },
   boss: { keys: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto", touch: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto" },
 };
@@ -82,7 +88,7 @@ export const TIPS: Record<string, { keys: string; touch: string }> = {
 export const SUMMARY = {
   free: "Zona libre", escaped: "Salió de la nave", next: "Continuará",
   /** Cómo terminó cada uno de los que no liberan una zona. */
-  done: { avenida: "Llegaron al subte", subte: "Fin del recorrido" } as Record<string, string>,
+  done: { avenida: "Llegaron al subte", subte: "Fin del recorrido", cloacas: "Salió a la calle" } as Record<string, string>,
   mission: "Próxima misión",
   /** Después de la misión, si el nivel que sigue todavía no está. */
   pending: "Falta hacerla. Lo que viene después ya se juega",

@@ -4,6 +4,7 @@ import { createCrawler } from "@/game/foes/crawler";
 import { createDrone } from "@/game/foes/drone";
 import { createGuard, createShield } from "@/game/foes/guard";
 import { createHauler } from "@/game/foes/hauler";
+import { createHunter } from "@/game/foes/hunter";
 import { createKeeper } from "@/game/foes/keeper";
 import { createMine } from "@/game/foes/mine";
 import { createSleeper } from "@/game/foes/sleeper";
@@ -24,4 +25,5 @@ export const FOES: Record<RobotKind, FoeMaker> = {
   sleeper: createSleeper,
   crawler: createCrawler,
   borer: createBorer,
+  hunter: createHunter,
 };

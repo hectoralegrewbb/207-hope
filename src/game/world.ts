@@ -1,4 +1,4 @@
-import { clamp, dot, rand, type G } from "@/core/draw";
+import { clamp, dot, goTo, rand, type G } from "@/core/draw";
 import { PAL } from "@/core/palette";
 import type { GameAudio } from "@/audio";
 import { REFUGE_AMMO, START_AMMO, type Kit, type RifleMode } from "@/game/arsenal";
@@ -23,6 +23,7 @@ import { createPack } from "@/game/pack";
 import { createShots, type Shots } from "@/game/shots";
 import { createTrains, type Trains } from "@/game/trains";
 import { createWake, type Wake } from "@/game/wake";
+import { createWater, type Water } from "@/game/water";
 import type { LevelPlan, Sky, Spawn } from "@/levels/types";
 
 /** El nivel vivo: quién está y qué pasa en cada paso. La pelea está en combat.ts. No dibuja la escena ni sabe de pantallas. */
@@ -34,7 +35,7 @@ export const NOTHING: Command = { x: 0, up: false, down: false, jump: false, jum
 /** Por qué se pierde: cayó Gary, se apagó la cápsula o se la llevaron. */
 export type Loss = "gary" | "light" | "stolen";
 /** Carteles cortos; sus textos están en texts.ts. */
-export type NoticeId = "ambush" | "bossIn" | "go" | "stolen" | "empty" | "leash" | "refuge" | "rescued" | "beacon" | "free" | "retreat" | "alarm";
+export type NoticeId = "ambush" | "bossIn" | "go" | "stolen" | "empty" | "leash" | "refuge" | "rescued" | "beacon" | "free" | "retreat" | "alarm" | "flood" | "spotted";
 type View = { x: number; y: number; w: number; h: number };
 type WreckMade = "walker" | "keeper" | "borer";
 /** Un tacho con fuego, el lugar de una baliza que ya cayó, o la bandera que clava Gary. `age`: segundos desde que se prendió. */
@@ -58,6 +59,7 @@ export type World = {
   ride: Ride | null;
   trains: Trains;
   wake: Wake;
+  water: Water;
   machines: Machines;
   farewells: Farewells;
   foes: Foe[];
@@ -111,7 +113,7 @@ export type World = {
   found: () => void;
   topple: (x: number, ground: number, dir: 1 | -1, made?: WreckMade) => void;
   progress: () => Progress;
-} & Pick<Combat, "blast" | "crush" | "scorch" | "stamp" | "burn" | "ram" | "bite" | "shove">;
+} & Pick<Combat, "blast" | "crush" | "scorch" | "stamp" | "burn" | "ram" | "bite" | "shove" | "hitGary">;
 
 /** Lo que le saca a la cápsula una caída larga. */
 const FALL_WEAR = 5;
@@ -128,6 +130,7 @@ const DEEP = 16;
 /** Cada cuánto suena la alarma. */
 const SIREN = 2.6;
 const SHELTER_REACH = 15;
+const HATCH_REACH = 13;
 
 /** `from`: desde qué refugio se sigue y con qué llegó Gary. */
 export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = FROM_START): World {
@@ -155,15 +158,15 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
   const unready = () => { throw new Error("la pelea todavía no está armada"); };
   const w: World = {
     plan, land, gary, capsule, squad: createSquad(plan.mates.filter((m) => !passed.some((f) => f.look === m.look)), plan.ground), front: createFront(plan, (i) => refuges[plan.checkpoints.length + i].lit), fall: plan.shelter === undefined ? null : createFall(plan),
-    lift: plan.lift ? createLift(plan, start.x > plan.lift.to) : null, ride: plan.ride ? createRide(plan) : null, trains: createTrains(plan.trains), wake: createWake(plan), machines: createMachines(plan.machines, land), farewells: createFarewells(plan, start.x),
+    lift: plan.lift ? createLift(plan, start.x > plan.lift.to) : null, ride: plan.ride ? createRide(plan) : null, trains: createTrains(plan.trains), wake: createWake(plan), water: createWater(plan), machines: createMachines(plan.machines, land), farewells: createFarewells(plan, start.x),
     foes: [], landing: [], shots: createShots(), effects, barrage: createBarrage(), director, items: createItems(plan, land), audio, t: 0, sky: { ...plan.sky },
     view: { x: 0, y: 0, w: 320, h: 180 }, bounds: { from: 0, to: plan.w }, focus: null,
     refuges, refuge: from.last, kit: { ammo: gary.ammo, mode: gary.mode }, lastAim: -9, gained: null, wrecks: [], alarm: -1, boarded: false, launched: 0, notice: null, tip: null, lost: null, won: -1, stats: { time: 0, robots: 0, capsuleHits: 0 },
-    step, say, spawn, rest, win, lose, found, topple, progress: () => ({ last: w.refuge, lit: refuges.flatMap((r, i) => (r.lit ? [i] : [])), kit: w.kit }), blast: unready, crush: unready, scorch: unready, stamp: unready, burn: unready, ram: unready, bite: unready, shove: unready,
+    step, say, spawn, rest, win, lose, found, topple, progress: () => ({ last: w.refuge, lit: refuges.flatMap((r, i) => (r.lit ? [i] : [])), kit: w.kit }), blast: unready, crush: unready, scorch: unready, stamp: unready, burn: unready, ram: unready, bite: unready, shove: unready, hitGary: unready,
   };
   const pack = createPack(w);
   const combat = createCombat(w, pack.setDown);
-  Object.assign(w, { blast: combat.blast, crush: combat.crush, scorch: combat.scorch, stamp: combat.stamp, burn: combat.burn, ram: combat.ram, bite: combat.bite, shove: combat.shove });
+  Object.assign(w, { blast: combat.blast, crush: combat.crush, scorch: combat.scorch, stamp: combat.stamp, burn: combat.burn, ram: combat.ram, bite: combat.bite, shove: combat.shove, hitGary: combat.hitGary });
   w.foes.push(...w.front.beacons.filter((b) => !b.gone));
 
   if (from.last >= 0) {
@@ -179,6 +182,8 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
     // los que siguen a Gary arrancan con él
     w.squad.list.filter((m) => m.post === null).forEach((m, i) => Object.assign(m.body, { x: start.x + (i % 2 ? 1 : -1) * (26 + i * 12), y: start.y }));
   }
+  // el agua siempre la lleva un poco más adelante
+  if (capsule.state === "adrift") capsule.body.x = start.x + 90;
   gary.loaded = capsule.state === "carried";
   pack.sync();
 
@@ -264,6 +269,7 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
       say("refuge");
     });
     while (nextTip < tips.length && body.x >= tips[nextTip].at) w.tip = { id: tips[nextTip++].text, age: 0 };
+    if (plan.hatch && gary.loaded && body.grounded && Math.abs(body.x - plan.hatch.x) < HATCH_REACH && Math.abs(body.y - plan.hatch.y) < 12) return win();
     if (plan.exit !== undefined && gary.loaded && body.x > plan.exit && !director.arena()) { if (w.farewells.leave(w)) win(); }
     else if (plan.shelter !== undefined) { if (w.fall?.running() && body.grounded && Math.abs(body.x - plan.shelter) < SHELTER_REACH) win(); }
     else if (w.front.clear > ADMIRE) win();
@@ -295,25 +301,27 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
   /** Los huecos no matan, pero cuestan: Gary vuelve al último piso firme y los robots no salen más. */
   function sink() {
     const { deep } = plan;
-    if (!deep) return;
-    const splash = (x: number) => {
-      if (deep.made !== "water") return;
-      effects.fx.burst(x, deep.y, PAL.waterLight, 16, 120, 90);
-      effects.dust(x, deep.y, 0, 8);
+    if (!deep && !w.water.pools.length) return;
+    const splash = (x: number, y: number, ink: string) => {
+      effects.fx.burst(x, y, ink, 16, 120, 90);
+      effects.dust(x, y, 0, 8);
       audio.splash();
     };
+    const lost = (b: { y: number }) => b.y > (deep ? deep.y + DEEP : plan.h + 30);
     const { body } = gary;
     if (body.grounded && firm(body.x, body.y)) dry = { x: body.x, y: body.y };
-    if (body.y > deep.y + DEEP && gary.down < 0) {
-      splash(body.x);
+    const foul = w.water.foul(body);
+    if ((lost(body) || foul !== null) && gary.down < 0) {
+      if (foul !== null) splash(body.x, foul, PAL.rose);
+      else if (deep?.made === "water") splash(body.x, deep.y, PAL.waterLight);
       gary.safe = gary.roll = 0;
       combat.hitGary(1, body.x);
       Object.assign(body, { ...shore(), vx: 0, vy: 0 });
       gary.safe = Math.max(gary.safe, 1.5);
     }
     for (const f of w.foes) {
-      if (f.gone || f.body.y < deep.y + DEEP || f.kind === "drone" || f.kind === "hauler") continue;
-      splash(f.body.x);
+      if (f.gone || !lost(f.body) || f.kind === "drone" || f.kind === "hauler") continue;
+      if (deep?.made === "water") splash(f.body.x, deep.y, PAL.waterLight);
       f.gone = true;
       w.stats.robots++;
     }
@@ -343,6 +351,8 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
       else pack.lift();
     }
     moveGary(orders, dt);
+    // por la escalera, a la calle
+    if (w.won >= 0 && plan.hatch) Object.assign(gary.body, { x: goTo(gary.body.x, plan.hatch.x - gary.dir * 4, 40 * dt), y: plan.hatch.y - w.won * 34, vy: 0, grounded: false });
     if (active) combat.shoot(orders, dt);
     pack.sync();
     const { landed } = stepCapsule(capsule, land, pack.near(), dt);
@@ -369,6 +379,7 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
     w.ride?.step(w, dt);
     w.trains.step(w, dt);
     w.wake.step(w, dt);
+    w.water.step(w, dt);
     w.farewells.step(w, dt);
     if (capsule.state === "sealed" && (w.machines.gate(plan.capsule!.sealed!)?.open ?? 1) > 0.9) {
       capsule.state = "waiting";
