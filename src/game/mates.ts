@@ -52,6 +52,8 @@ export type Mate = {
   health: number;
   safe: number;
   walking: boolean;
+  /** Saltando algo que tiene adelante: hacia dónde empuja hasta pasarlo. */
+  hop: -1 | 0 | 1;
   stride: number;
   /** Hacia dónde apunta respecto de donde mira, y el retroceso del último tiro. */
   angle: number;
@@ -115,7 +117,7 @@ function streetAt({ land, plan }: World, x: number): number | null {
 
 const recruit = (p: MatePlan, ground: number): Mate => ({
   body: createBody(p.x, p.y ?? ground, SIZE.w, SIZE.h), dir: 1, look: p.look, post: p.stay ? p.x : null, mood: p.hurt ? "down" : "stand", clock: rand(p.x) * 2, health: p.hurt ? 0 : HEALTH, safe: 0,
-  walking: false, stride: 0, angle: 0, kick: 0, cool: 0.3 + rand(p.x) * 0.9, left: 0, waits: !!p.hurt, duty: null, doomed: false, lost: false, gone: false,
+  walking: false, hop: 0, stride: 0, angle: 0, kick: 0, cool: 0.3 + rand(p.x) * 0.9, left: 0, waits: !!p.hurt, duty: null, doomed: false, lost: false, gone: false,
 });
 
 export function createSquad(plans: MatePlan[], ground: number): Squad {
@@ -168,10 +170,14 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
   /** Va a su lugar: sube lo que se sube, salta lo que se salta, y no se tira al vacío. */
   function walk(w: World, m: Mate, goal: number, dt: number, hurry = 1) {
     const { body } = m;
-    // saltando un hueco no se arrepiente
-    if (!body.grounded && w.plan.deep) return;
+    // saltando un hueco no se arrepiente; saltando un cajón, empuja hasta quedar arriba
+    if (!body.grounded && w.plan.deep) {
+      if (m.hop) body.vx = m.hop * RUN;
+      return;
+    }
     const gap = goal - body.x;
-    const way = Math.sign(gap);
+    const way = Math.sign(gap) as -1 | 0 | 1;
+    m.hop = 0;
     m.dir = way < 0 ? -1 : 1;
     m.angle = 0;
     m.left = 0;
@@ -179,7 +185,7 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
     if (body.grounded) {
       // delante de una prensa o de un láser, espera
       if (!m.duty && w.machines.risky(body.x + way * 8, body.x + way * 26) && !w.machines.risky(body.x - 6, body.x + 6)) speed = 0;
-      else if (body.wall === way) body.vy = JUMP;
+      else if (way && body.wall === way) { body.vy = JUMP; m.hop = way; }
       else if (!floorAt(w.land, body.x + way * 9, body.y)) {
         // toma envión en el momento: con poca carrera no llegaba
         if (floorAt(w.land, body.x + way * 74, body.y)) Object.assign(body, { vy: JUMP, vx: way * RUN });

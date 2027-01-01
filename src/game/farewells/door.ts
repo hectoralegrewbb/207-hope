@@ -12,6 +12,8 @@ import type { World } from "@/game/world";
 const HELD = 31;
 /** Segundos que tardaría en cerrarse sola, lo que espera a los demás, lo que aguanta después, y cada cuánto llega un robot. */
 const TIME = { shut: 2.6, wait: 5, strain: 1.3, robot: 1.15 };
+/** Si en tantos segundos algo no lo dejó llegar, ya está ahí: sin él no se puede pasar. */
+const LATE = 7;
 /** Cuántos llegan, como mucho, hasta que Gary pasa: si se queda a pelear, en algún momento se terminan. */
 const CROWD = 8;
 /** Lo que aguanta solo, como mínimo, y lo que se lo mira. */
@@ -55,6 +57,7 @@ export const createDoor: FarewellMaker<"door"> = (plan, level): Farewell => {
         if (m.body.x < w.view.x - 30) Object.assign(m.body, { x: w.view.x - 10, y: level.ground });
       } else if (phase === "closing") {
         robots(w, dt, 3);
+        if (m && clock > LATE && Math.abs(m.body.x - middle) > 24) Object.assign(m.body, { x: middle - 20, y: level.ground, vx: 0, vy: 0 });
         // llega, y si ya había bajado de más la vuelve a levantar
         const there = m && Math.abs(m.body.x - middle) < 24;
         if (there) { gate.goal = HELD / gate.plan.h; gate.speed = gapOf(gate) < HELD ? 0.9 : 1 / TIME.shut; }
