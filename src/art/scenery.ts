@@ -3,6 +3,7 @@ import { keptCanvas } from "@/core/keptCanvas";
 import { PAL } from "@/core/palette";
 import { paintSpans } from "@/art/bridgeArt";
 import { drawRubble } from "@/art/fleet";
+import { paintHull } from "@/art/hullArt";
 import { paintRoom } from "@/art/roomArt";
 import { paintBlock, paintDecor, paintLedge } from "@/art/streetArt";
 import { drawTower } from "@/art/town/facade";
@@ -41,12 +42,12 @@ export function createScenery(plan: LevelPlan): Scenery {
     fade(g, CHUNK, plan.h, 0.3);
     g.restore();
     g.globalCompositeOperation = "source-over";
-    plan.rooms.filter((r) => near(r.x, r.w)).forEach((r) => paintRoom(g, r));
+    plan.rooms.filter((r) => near(r.x, r.w)).forEach((r) => (r.made ? paintHull : paintRoom)(g, r));
     if (plan.spans) paintSpans(g, plan.spans, plan.ground, x0 - 2, x0 + CHUNK + 2);
     for (let x = Math.floor((x0 - SPILL) / 97) * 97; x < x0 + CHUNK + SPILL; x += 97) {
       const at = x + rand(x) * 50;
       // los escombros, donde hay calle
-      if (rand(x * 1.3) > 0.35 && (plan.water === undefined || plan.blocks.some((b) => b.made === "street" && at > b.x && at + 40 < b.x + b.w)) && !plan.rooms.some((r) => at > r.x - 50 && at < r.x + r.w)) drawRubble(g, Math.round(at), plan.ground, 24 + rand(x * 3) * 30, x);
+      if (rand(x * 1.3) > 0.35 && (!plan.deep || plan.blocks.some((b) => b.made === "street" && at > b.x && at + 40 < b.x + b.w)) && !plan.rooms.some((r) => at > r.x - 50 && at < r.x + r.w)) drawRubble(g, Math.round(at), plan.ground, 24 + rand(x * 3) * 30, x);
     }
     // los más altos, atrás
     plan.decor.filter((d) => near(d.x - 50, 100)).sort((a, b) => Number(b.kind === "obelisk" || b.kind === "tree") - Number(a.kind === "obelisk" || a.kind === "tree")).forEach((d) => paintDecor(g, d));
@@ -62,9 +63,9 @@ export function createScenery(plan: LevelPlan): Scenery {
       const from = Math.max(0, Math.floor(camX / CHUNK));
       const to = Math.min(total - 1, Math.floor((camX + viewW) / CHUNK));
       for (let i = from; i <= to; i++) g.drawImage(chunk(i), i * CHUNK - camX, -camY);
-      // debajo del mapa no hay nada
+      // debajo del mapa no hay nada; debajo de la nave, sí
       const below = plan.h - camY;
-      if (below < 400) dot(g, 0, below, PAL.void, viewW, 400);
+      if (below < 400 && plan.deep?.made !== "void") dot(g, 0, below, PAL.void, viewW, 400);
     },
     warm(from = 0, to = plan.w) {
       const asked = chunks.map((_, i) => i).filter((i) => (i + 1) * CHUNK > from && i * CHUNK < to);

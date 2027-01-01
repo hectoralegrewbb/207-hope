@@ -13,7 +13,8 @@ const TINTS: Tint[] = ["ember", "spark", "gold", "rose", "life", "violet", "plai
 
 export type Lighting = {
   resize: (w: number, h: number) => void;
-  render: (lights: Light[], camX: number, camY: number, ambient: number) => HTMLCanvasElement;
+  /** `base`: de qué color es la penumbra donde no llega ninguna luz. */
+  render: (lights: Light[], camX: number, camY: number, ambient: number, base?: Tint) => HTMLCanvasElement;
 };
 
 /** Cuánta luz llega a un punto, de 0 a 1, sin bandas ni tramado. Para lo que se dibuja entero y no puede quedar rayado. */
@@ -59,6 +60,7 @@ export function createLighting(): Lighting {
   /** La oscuridad sin ninguna luz, y para qué claridad se hizo. */
   let bare = new Uint32Array(0);
   let bareFor = -1;
+  let bareTint = 0;
 
   function resize(w: number, h: number) {
     if (w === W && h === H) return;
@@ -97,14 +99,16 @@ export function createLighting(): Lighting {
     }
   }
 
-  function render(lights: Light[], camX: number, camY: number, ambient: number) {
+  function render(lights: Light[], camX: number, camY: number, ambient: number, base: Tint = "ember") {
+    const own = TINTS.indexOf(base);
     keep.fill(1 - ambient);
     best.fill(0);
-    tint.fill(0);
-    if (bareFor !== ambient) {
+    tint.fill(own);
+    if (bareFor !== ambient || bareTint !== own) {
       for (let hy = 0; hy < hh; hy++) paint(hy, 0, hw - 1);
       bare.set(pixels);
       bareFor = ambient;
+      bareTint = own;
     }
     from.fill(hw);
     to.fill(-1);

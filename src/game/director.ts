@@ -7,6 +7,8 @@ export type Director = {
   step: (w: World, dt: number) => void;
   /** La emboscada en curso. */
   arena: () => Arena | null;
+  /** Ya entraron todos los que tenían que entrar. */
+  spent: () => boolean;
   /** Deja como ya pasado todo lo que está antes de `x`, para empezar desde un punto de control. */
   skipTo: (x: number) => void;
 };
@@ -26,10 +28,13 @@ export function createDirector(plan: LevelPlan): Director {
   let wave = 0;
   let least = Infinity;
   let waited = 0;
+  /** Segundos desde la última oleada. */
+  let since = 0;
 
   const fromOutside = (w: World, s: Spawn): Spawn => {
     const middle = (arena!.from + arena!.to) / 2;
-    if (s.sky) return s;
+    // el custodio baja del techo, en el medio
+    if (s.sky || s.kind === "keeper") return s;
     return { ...s, x: s.x > middle ? Math.max(s.x, w.view.x + w.view.w + OUTSIDE) : Math.min(s.x, w.view.x - OUTSIDE) };
   };
   const release = (w: World) => {
@@ -48,8 +53,10 @@ export function createDirector(plan: LevelPlan): Director {
   function begin(w: World, a: Arena) {
     arena = a;
     wave = 0;
+    since = 0;
     least = Infinity;
     w.bounds = { from: a.from, to: a.to };
+    if (a.quiet) return;
     w.say(a.boss ? "bossIn" : "ambush");
     w.audio.alarm();
   }
@@ -64,6 +71,7 @@ export function createDirector(plan: LevelPlan): Director {
 
   return {
     arena: () => arena,
+    spent: () => !arena || wave >= arena.waves.length,
     skipTo(x) {
       while (next < triggers.length && triggers[next].at <= x) next++;
       for (const a of plan.arenas) if (a.at <= x) done.add(a.id);
@@ -80,16 +88,20 @@ export function createDirector(plan: LevelPlan): Director {
       const a = arena!;
       const alive = remaining(w, a, dt);
       const now = a.waves[wave];
+      since += dt;
       if (now) {
-        if (alive > now.left) return;
+        if (alive > now.left || since < (now.wait ?? 0)) return;
         now.foes.forEach((s) => w.spawn(fromOutside(w, s)));
         wave++;
+        since = 0;
         least = Infinity;
         return;
       }
-      if (alive > 0) return;
+      // el montacargas no suelta a nadie antes de llegar
+      if (alive > 0 || (w.lift && !w.lift.arrived)) return;
       done.add(a.id);
       release(w);
+      if (a.opens) w.machines.open(a.opens);
       w.say("go");
       w.audio.clear();
     },

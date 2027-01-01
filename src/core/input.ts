@@ -1,10 +1,11 @@
 /**
  * Entrada unificada: teclado, joystick y táctil dicen lo mismo, y el juego no sabe cuál se usa.
- * Táctil: la mitad izquierda es una palanca flotante; a la derecha van los botones.
+ * Táctil: a la derecha van los botones; a la izquierda, una palanca flotante o una cruz, según lo que pida el juego.
  */
 
 export type Action = "left" | "right" | "up" | "down" | "jump" | "roll" | "pistol" | "rifle" | "carry" | "pause" | "confirm" | "back";
-export type Zone = { action: Action; x: number; y: number; w: number; h: number };
+/** Un botón táctil. Las esquinas de la cruz valen por dos. `cross`: es de la cruz; el dedo no se desliza de ahí a los otros. */
+export type Zone = { action: Action; more?: Action; cross?: boolean; x: number; y: number; w: number; h: number };
 type Area = { x: number; y: number; w: number; h: number };
 
 const KEYMAP: Record<string, Action[]> = {
@@ -34,6 +35,13 @@ const STICK_REACH = 16;
 /** Cuánto hay que correr el dedo para que cuente. Arriba y abajo piden más: sirven para apuntar. */
 const STICK_SIDE = 4;
 const STICK_RISE = 9;
+/**
+ * Qué tan de costado tiene que ir el dedo para caminar, comparado con lo que va para arriba o abajo. Una vez abajo pide mucho
+ * más: así el que está agachado no se para ni se da vuelta porque se le corrió el dedo.
+ */
+const SIDEWAYS = { free: 0.45, down: 0.85 };
+/** Y cuándo deja de estar abajo. */
+const DOWN = { enter: 0.8, leave: 0.5, rise: 5 };
 
 export type Input = {
   held: (a: Action) => boolean;
@@ -53,16 +61,24 @@ export type Input = {
 export function createInput(area: HTMLElement, toLogical: (clientX: number, clientY: number) => { x: number; y: number }): Input {
   const keys = new Set<Action>();
   const pad = new Set<Action>();
-  const fingers = new Map<number, Action>();
+  const fingers = new Map<number, Zone>();
   const fresh = new Set<Action>();
   const taps: { x: number; y: number }[] = [];
   const stick: Stick = { active: false, ox: 0, oy: 0, x: 0, y: 0 };
   let zones: Zone[] = [];
   let stickArea: Area | null = null;
   let stickId: number | null = null;
+  /** La palanca está para abajo. */
+  let low = false;
   let device: Device = "";
   const gestures: (() => void)[] = [];
 
+  const held = (a: Action) => keys.has(a) || pad.has(a) || byStick(a) || [...fingers.values()].some((z) => z.action === a || z.more === a);
+  /** Apoya el dedo en un botón. Lo que ya venía apretado no cuenta como nuevo. */
+  function press(id: number, zone: Zone) {
+    for (const a of [zone.action, zone.more]) if (a && !held(a)) fresh.add(a);
+    fingers.set(id, zone);
+  }
   const gesture = () => { while (gestures.length) gestures.shift()!(); };
   const inside = (p: { x: number; y: number }, a: Area) => p.x >= a.x && p.y >= a.y && p.x < a.x + a.w && p.y < a.y + a.h;
 
@@ -94,11 +110,10 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
     const p = toLogical(e.clientX, e.clientY);
     area.setPointerCapture?.(e.pointerId);
     const zone = zones.find((z) => inside(p, z));
-    if (zone) {
-      fingers.set(e.pointerId, zone.action);
-      fresh.add(zone.action);
-    } else if (stickId === null && stickArea && inside(p, stickArea)) {
+    if (zone) press(e.pointerId, zone);
+    else if (stickId === null && stickArea && inside(p, stickArea)) {
       stickId = e.pointerId;
+      low = false;
       Object.assign(stick, { active: true, ox: p.x, oy: p.y, x: p.x, y: p.y });
     } else taps.push(p);
   });
@@ -113,15 +128,17 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
         stick.oy += (dy / d) * (d - STICK_REACH);
       }
       Object.assign(stick, p);
+      const [sx, sy] = [Math.abs(stick.x - stick.ox), stick.y - stick.oy];
+      low = low ? sy > DOWN.rise && sy > sx * DOWN.leave : sy > STICK_RISE && sy > sx * DOWN.enter;
+      // abajo, la base acompaña al dedo de costado: los corrimientos chicos no se van sumando
+      if (low && sx < sy * 0.6) stick.ox += (stick.x - stick.ox) * 0.3;
       return;
     }
     // deslizar de un botón a otro sin levantar el dedo
-    if (!fingers.has(e.pointerId)) return;
-    const zone = zones.find((z) => inside(p, z));
-    if (zone && zone.action !== fingers.get(e.pointerId)) {
-      fingers.set(e.pointerId, zone.action);
-      fresh.add(zone.action);
-    }
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const zone = zones.find((z) => inside(p, z) && !!z.cross === !!was.cross);
+    if (zone && zone !== was) press(e.pointerId, zone);
   });
   const lift = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
@@ -136,15 +153,16 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
   const byStick = (a: Action) => {
     if (!stick.active) return false;
     const [dx, dy] = [stick.x - stick.ox, stick.y - stick.oy];
-    if (a === "left") return dx < -STICK_SIDE && Math.abs(dx) > Math.abs(dy) * 0.45;
-    if (a === "right") return dx > STICK_SIDE && Math.abs(dx) > Math.abs(dy) * 0.45;
+    const aside = Math.abs(dx) > STICK_SIDE && Math.abs(dx) > Math.abs(dy) * (low ? SIDEWAYS.down : SIDEWAYS.free);
+    if (a === "left") return aside && dx < 0;
+    if (a === "right") return aside && dx > 0;
     if (a === "up") return dy < -STICK_RISE && Math.abs(dy) > Math.abs(dx) * 0.8;
-    if (a === "down") return dy > STICK_RISE && Math.abs(dy) > Math.abs(dx) * 0.8;
+    if (a === "down") return low;
     return false;
   };
 
   return {
-    held: (a) => keys.has(a) || pad.has(a) || byStick(a) || [...fingers.values()].includes(a),
+    held,
     pressed: (a) => fresh.has(a),
     stick,
     taps,

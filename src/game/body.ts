@@ -74,6 +74,18 @@ export function moveBody(b: Body, land: Land, dt: number) {
   }
 }
 
+/** Lo corre de costado sin cambiarle la velocidad: una cinta, un empujón. Si hay pared, se queda. */
+export function slide(b: Body, land: Land, dx: number) {
+  const was = b.x;
+  b.x += dx;
+  if (land.blocks.some((r) => overlaps(b, r) && b.y - r.y > STEP_UP)) b.x = was;
+}
+/** Saca a un cuerpo de adentro de un bloque, por el lado que tenga más cerca. */
+export function expel(b: Body, r: Rect) {
+  if (!overlaps(b, r)) return;
+  b.x = b.x < r.x + r.w / 2 ? r.x - b.w / 2 - 0.5 : r.x + r.w + b.w / 2 + 0.5;
+}
+
 /** Hay dónde pisar en `x`, a la altura de `y` o hasta `down` más abajo. */
 export const floorAt = (land: Land, x: number, y: number, down = 30) => [...land.blocks, ...land.ledges].some((r) => x > r.x && x < r.x + r.w && r.y >= y - 9 && r.y <= y + down);
 

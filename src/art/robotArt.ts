@@ -95,6 +95,24 @@ export function cannonArt(step: number, flip: boolean, hot: boolean): Turned {
 const PLATE = ["AAAA.", "ABBCC", "ABCCD", "ABppD", "ABppD", "ABCCD", "ABCCD", "YnYnY", "nYnYn", "ABCCD", "ABCCD", "ABCCD", "ABppD", "ABppD", "ABCCD", "ABCCD", "ABCDD", "BCDDD", ".DDD."];
 export const plateArt = (hurt: boolean) => keep(`plate${hurt}`, () => bake(outlined(PLATE), hurt ? { ...PAINT, A: PAL.bone, B: PAL.hullEdge, C: PAL.hullLight } : PAINT));
 
+// ---------- torreta ----------
+
+/** Cuelga del techo: la placa arriba y la cúpula con el ojo. */
+const TURRET = [
+  "AAAAAAAAAAAAA",
+  "BCCCCCCCCCCCD",
+  "..xXXXXXXXx..",
+  "...ABBBBBC...",
+  "..ABBBBBBCC..",
+  "..ABvvvvvCC..",
+  "..BBvppwvCD..",
+  "..BBvpppvCD..",
+  "..BCvvvvvCD..",
+  "...BCCCCCD...",
+  "....CDDDD....",
+];
+export const turretArt = (off: boolean) => keep(`turret${off}`, () => bake(outlined(TURRET), off ? { ...PAINT, p: PAL.night, w: PAL.night } : PAINT));
+
 // ---------- voladores ----------
 
 const DRONE = [

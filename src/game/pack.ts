@@ -47,7 +47,10 @@ export function createPack(w: World): Pack {
       gary.squash = 1;
       audio.lift();
       effects.fx.flash(body.x, body.y - 16, 110, 0.5, "ember");
-      if (first) effects.fx.burst(body.x, body.y - 16, PAL.emberLight, 24, 90, 10);
+      if (first) {
+        effects.fx.burst(body.x, body.y - 16, PAL.emberLight, 24, 90, 10);
+        w.found();
+      }
       sync();
     },
     setDown() {

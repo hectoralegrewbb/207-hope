@@ -61,7 +61,7 @@ put("lamppost", 2420);
 block("concrete", 2484, 130, 76);
 
 export const PUENTE: LevelPlan = {
-  id: "puente", name: "El puente", w: W, h: H, ground: GROUND, water: GROUND + 34,
+  id: "puente", name: "El puente", w: W, h: H, ground: GROUND, deep: { y: GROUND + 34, made: "water" },
   sky: { dawn: 0.62, light: 0.7, beams: 5, heart: true },
   start: { x: 110, y: GROUND },
   capsule: null,

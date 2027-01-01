@@ -70,6 +70,6 @@ export const CORE_EVERY = 3;
 /** Balas que trae un núcleo, y las que trae si ya estaba puesto el mismo. */
 export const CORE_AMMO = { fresh: 6, same: 14 };
 /** Balas sueltas por robot: un poco menos de lo que cuesta romperlo con el rifle. Alcanza si se turna con la pistola. */
-export const ROUNDS_OF: Partial<Record<FoeKind, number>> = { guard: 3, shield: 5, drone: 2, mine: 2, hauler: 6, beacon: 14 };
+export const ROUNDS_OF: Partial<Record<FoeKind, number>> = { guard: 3, shield: 5, drone: 2, mine: 2, hauler: 6, beacon: 14, turret: 4 };
 /** Una caja de balas. */
 export const AMMO_BOX = 25;

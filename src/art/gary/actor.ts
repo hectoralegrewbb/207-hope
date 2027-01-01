@@ -2,7 +2,7 @@ import { chase, clamp, ease, mix } from "@/core/draw";
 import type { Vec } from "@/core/clay";
 import type { Tint } from "@/core/palette";
 import type { Figure, GunHold } from "@/art/gary/body";
-import { CROUCH, HAUL_CROUCH, HURT, airborne, fallen, haul, haulIdle, idle, lunge, sprint, squashed, tumble } from "@/art/gary/clips";
+import { CROUCH, HAUL_CROUCH, HURT, REACHING, airborne, fallen, haul, haulIdle, idle, lunge, sprint, squashed, tumble } from "@/art/gary/clips";
 import { BONE, bend, mixPose, solve, type Pose } from "@/art/gary/rig";
 import { toMuzzle, type WeaponId } from "@/art/gary/weapons";
 
@@ -22,6 +22,8 @@ export type GaryState = {
   /** Píxeles caminados. */
   stride: number;
   sinceHurt: number;
+  /** Arrodillado en un borde, estirando la mano para abajo. */
+  reaching: boolean;
   /** Segundos desde que cayó, o -1. */
   down: number;
   /** Recién tocó el piso: va de 1 a 0. */
@@ -37,9 +39,9 @@ export type GaryState = {
   scarf: Vec[];
 };
 
-type Clip = "down" | "roll" | "hurt" | "air" | "low" | "run" | "idle";
+type Clip = "down" | "reach" | "roll" | "hurt" | "air" | "low" | "run" | "idle";
 /** Cuánto tarda en llegar a cada pose. */
-const INTO: Record<Clip, number> = { down: 0.06, roll: 0.04, hurt: 0.03, air: 0.06, low: 0.07, run: 0.08, idle: 0.1 };
+const INTO: Record<Clip, number> = { down: 0.06, reach: 0.14, roll: 0.04, hurt: 0.03, air: 0.06, low: 0.07, run: 0.08, idle: 0.1 };
 /** Píxeles que avanza en una vuelta entera de las dos piernas. */
 const STRIDE = { free: 58, loaded: 40 };
 /** Cuadros por vuelta: pocos y siempre los mismos, como un dibujo animado. Más, y los bordes tiemblan. */
@@ -47,11 +49,12 @@ const DRAWN = 14;
 const HURT_TIME = 0.24;
 const RAISE = { up: 42, down: 9 };
 
-const clipOf = (s: GaryState): Clip => (s.down >= 0 ? "down" : s.roll >= 0 ? "roll" : s.sinceHurt < HURT_TIME ? "hurt" : !s.grounded ? "air" : s.low ? "low" : Math.abs(s.vx) > 12 ? "run" : "idle");
+const clipOf = (s: GaryState): Clip => (s.down >= 0 ? "down" : s.reaching ? "reach" : s.roll >= 0 ? "roll" : s.sinceHurt < HURT_TIME ? "hurt" : !s.grounded ? "air" : s.low ? "low" : Math.abs(s.vx) > 12 ? "run" : "idle");
 
 function poseOf(clip: Clip, s: GaryState, t: number): Pose {
   const slow = Math.floor(t * 9) / 9;
   if (clip === "down") return fallen(s.down);
+  if (clip === "reach") return REACHING;
   if (clip === "roll") return s.loaded ? lunge(s.roll) : tumble(Math.floor(s.roll * 12) / 12);
   if (clip === "hurt") return HURT;
   if (clip === "air") return airborne(Math.round(s.vy / 24) * 24, s.loaded);
@@ -98,9 +101,9 @@ export function createActor(): Actor {
       now = k < 1 ? { ...mixPose(from.spin ? { ...from, spin: 0 } : from, goal, k), spin: goal.spin } : goal;
       const shown = s.squash > 0 && s.grounded ? squashed(now, s.squash * s.squash * (clip === "low" ? 0.6 : 3)) : now;
 
-      raise = clip === "down" || clip === "roll" ? 0 : chase(raise, s.aiming ? 1 : 0, s.aiming ? RAISE.up : RAISE.down, dt);
+      raise = clip === "down" || clip === "roll" || clip === "reach" ? 0 : chase(raise, s.aiming ? 1 : 0, s.aiming ? RAISE.up : RAISE.down, dt);
       let gun: GunHold | null = null;
-      if (clip !== "roll" && !(clip === "down" && s.down > 0.16)) {
+      if (clip !== "roll" && clip !== "reach" && !(clip === "down" && s.down > 0.16)) {
         const rest = atRest(shown, s.weapon);
         const tip = toMuzzle(s.weapon, s.angle);
         const [cos, sin] = [Math.cos(s.angle) * s.kick, Math.sin(s.angle) * s.kick];

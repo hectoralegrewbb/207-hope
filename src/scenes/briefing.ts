@@ -13,22 +13,12 @@ import { createGary, stepGary, stepScarf } from "@/game/gary";
 import { stateOf } from "@/game/render";
 import { STORY } from "@/game/texts";
 import { NOTHING } from "@/game/world";
+import type { Scene } from "@/scenes/scene";
 
 /**
  * La misión: abajo, en el subte, con los que quedaron. Gary entra, alguien prende un proyector y se ve una nave con algo
  * tibio adentro. No se dice qué es. Los renglones están en texts.ts.
  */
-
-export type Scene = {
-  /** `next`: tocaron para seguir. */
-  step: (dt: number, next: boolean) => void;
-  draw: (g: G, w: number, h: number, t: number, dt: number) => void;
-  /** Los renglones, en la capa de los textos. */
-  drawWords: (g: G, w: number, h: number, t: number) => void;
-  /** De 0 a 1: cuánto se fue a negro. */
-  dark: () => number;
-  done: () => boolean;
-};
 
 const { w: W, floor: FLOOR } = REFUGE;
 /** Dónde está cada cosa, de izquierda a derecha. */

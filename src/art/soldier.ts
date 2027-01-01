@@ -12,7 +12,7 @@ import { tipOf, toMuzzle } from "@/art/gary/weapons";
  * y se guarda. A ellos tampoco se les ven los ojos.
  */
 
-export type SoldierClip = "stand" | "run" | "air" | "duck" | "hurt" | "down" | "rise" | "cheer" | "lost" | "talk";
+export type SoldierClip = "stand" | "run" | "air" | "duck" | "hurt" | "down" | "rise" | "cheer" | "lost" | "talk" | "type" | "hold" | "hang" | "fall" | "salute";
 export type SoldierLook = {
   /** Quién es: ropa y cabeza. */
   look: number;
@@ -60,13 +60,25 @@ const SITTING: Pose = { hip: { x: -3.4, y: -2.9 }, lean: -0.1, head: 0.75, near:
 const LYING: Pose = { hip: { x: 0, y: -12.6 }, lean: 0.1, head: -0.3, near: { x: 2.6, y: ANKLE - 1.4, pitch: 0.4 }, far: { x: -1.4, y: ANKLE, pitch: 0.2 }, nearHand: { x: 5.4, y: 4.4 }, farHand: { x: -2, y: 7 }, curl: 0, spin: -Math.PI / 2 + 0.06 };
 /** Sin arma, señalando algo adelante y arriba. */
 const TALKING: Pose = { ...idle(0, false), nearHand: { x: 7.4, y: -3.4 }, farHand: { x: 1.4, y: 7.6 }, head: -0.12 };
+/** Las manos en una consola. */
+const TYPING: Pose = { ...idle(0, false), lean: 0.2, head: 0.2, nearHand: { x: 7.6, y: 3.4 }, farHand: { x: 6.8, y: 4.4 } };
+/** Aguantando algo muy pesado arriba de la cabeza, con las piernas abiertas. */
+const HOLDING: Pose = { hip: { x: -0.4, y: -10.8 }, lean: 0.1, head: 0.5, near: { x: 4.8, y: ANKLE, pitch: 0 }, far: { x: -5.4, y: ANKLE, pitch: 0 }, nearHand: { x: 2.6, y: -8.8 }, farHand: { x: -0.6, y: -8.8 }, curl: 0, spin: 0 };
+/** Colgando de las manos. */
+const HANGING: Pose = { hip: { x: -0.6, y: -13.2 }, lean: 0.04, head: -0.5, near: { x: 0.8, y: -1.4, pitch: 1 }, far: { x: -2.6, y: -2.4, pitch: 1.2 }, nearHand: { x: 3.4, y: -9 }, farHand: { x: 1.4, y: -9 }, curl: 0, spin: 0 };
+/** Cayendo de espaldas. */
+const FALLING: Pose = { hip: { x: 0, y: -12.4 }, lean: -0.3, head: -0.5, near: { x: 6.4, y: -8.6, pitch: -0.3 }, far: { x: 3.6, y: -4.2, pitch: 0.2 }, nearHand: { x: 5.6, y: -6.4 }, farHand: { x: 3.4, y: -8 }, curl: 0, spin: -0.5 };
+/** La mano en la frente, derecho. */
+const SALUTE: Pose = { ...idle(0, false), lean: 0.02, head: 0, near: { x: 1, y: ANKLE, pitch: 0 }, far: { x: -1.4, y: ANKLE, pitch: 0 }, nearHand: { x: 3.9, y: -4.2 }, farHand: { x: 1, y: 8.4 } };
+/** Los que tienen las dos manos ocupadas, o no les sirve de nada el rifle. */
+const BARE: SoldierClip[] = ["down", "lost", "talk", "hurt", "type", "hold", "hang", "fall", "salute"];
 /** Lo que baja la figura acostada para tocar el piso. */
 const LYING_DROP = 5;
 
 const CLAY = { w: 58, h: 54 };
 const FEET = { x: 28, y: 46 };
 /** Cuántos cuadros tiene cada movimiento. */
-const FRAMES: Record<SoldierClip, number> = { stand: 2, run: 10, air: 2, duck: 1, hurt: 1, down: 2, rise: 4, cheer: 2, lost: 1, talk: 2 };
+const FRAMES: Record<SoldierClip, number> = { stand: 2, run: 10, air: 2, duck: 1, hurt: 1, down: 2, rise: 4, cheer: 2, lost: 1, talk: 2, type: 2, hold: 2, hang: 2, fall: 2, salute: 1 };
 /** Posiciones del arma en una vuelta entera. */
 const TURN = 40;
 
@@ -78,13 +90,18 @@ function poseOf(clip: SoldierClip, n: number): Pose {
   if (clip === "down") return { ...SITTING, lean: SITTING.lean + n * 0.07, head: SITTING.head + n * 0.08 };
   if (clip === "rise") return mixPose(mixPose(SITTING, CROUCH, clamp(n / 1.5, 0, 1)), idle(0, true), clamp((n - 1) / 2.4, 0, 1));
   if (clip === "lost") return LYING;
+  if (clip === "type") return { ...TYPING, nearHand: { x: 7.6, y: 3.4 + n * 1.2 } };
+  if (clip === "hold") return { ...HOLDING, hip: { x: HOLDING.hip.x, y: HOLDING.hip.y + n * 0.9 } };
+  if (clip === "hang") return { ...HANGING, near: { ...HANGING.near, x: 0.8 - n * 2.4 }, far: { ...HANGING.far, x: -2.6 + n * 3 } };
+  if (clip === "fall") return { ...FALLING, near: { ...FALLING.near, y: -8.6 + n * 3 }, nearHand: { x: 5.6, y: -6.4 - n * 2 } };
+  if (clip === "salute") return SALUTE;
   if (clip === "talk") return { ...TALKING, nearHand: { x: 7.4, y: -3.4 + n * 1.6 } };
   return idle(n * 1.36, true);
 }
 
 function gunOf(clip: SoldierClip, n: number, angle: number, kick: boolean): GunHold | null {
   const hold = (grip: Vec, a: number): GunHold => ({ id: "rifle", grip, angle: a, tint: "plain", charge: 0 });
-  if (clip === "down" || clip === "lost" || clip === "talk" || clip === "hurt" || (clip === "rise" && n < 2)) return null;
+  if (BARE.includes(clip) || (clip === "rise" && n < 2)) return null;
   // el rifle en alto, con las dos manos
   if (clip === "cheer") return hold({ x: 0.4, y: -25.4 - n * 1.8 }, -0.16);
   if (clip === "run" || clip === "air" || clip === "rise") return hold({ x: 2.6, y: -14.6 }, 0.3);

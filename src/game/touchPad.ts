@@ -7,19 +7,46 @@ import { weaponIcon } from "@/art/gary/weapons";
 import { RIFLE } from "@/game/arsenal";
 import type { World } from "@/game/world";
 
-/** Los botones del teléfono: salto, pistola, rodar, rifle y las manos (la cápsula o un compañero). Son grandes y se ve a través. */
+/**
+ * Los botones del teléfono: salto, pistola, rodar, rifle y las manos (la cápsula o un compañero). Son grandes y se ve a través.
+ * Para moverse, cada uno elige: una palanca que aparece donde se apoya el dedo, o una cruz fija.
+ */
 
-type Pad = { zones: Zone[]; stickArea: Rect; buttons: Record<"jump" | "pistol" | "roll" | "rifle" | "carry", Rect> };
+export type Moves = "stick" | "cross";
+type Way = "left" | "right" | "up" | "down";
+type Pad = { zones: Zone[]; /** Solo con palanca. */ stickArea: Rect | null; /** Solo con cruz. */ cross: Record<Way, Rect> | null; buttons: Record<"jump" | "pistol" | "roll" | "rifle" | "carry", Rect> };
 
 /**
  * Diámetro de los botones, como parte del lado corto del teléfono. No se usa la densidad que informa el navegador: con el
  * zoom de Android o el modo escritorio da la mitad y quedan chiquitos.
  */
-const PART = { big: 0.19, small: 0.165 };
+const PART = { big: 0.19, small: 0.165, cross: 0.155 };
 const PHONE_ASPECT = 0.45;
 
+/**
+ * La cruz: nueve casillas. Las de las puntas valen por dos, así se apunta caminando; la del medio no hace nada, y pasar de un
+ * lado al otro no agacha a nadie.
+ */
+function layCross(size: number, low: number): { cross: Record<Way, Rect>; zones: Zone[] } {
+  const [x, y] = [7, low - size * 3];
+  const cell = (i: number, j: number): Rect => ({ x: x + i * size, y: y + j * size, w: size, h: size });
+  const zones: Zone[] = [];
+  const rows: [Way | null, Way | null][] = [["up", "left"], ["up", null], ["up", "right"], [null, "left"], [null, null], [null, "right"], ["down", "left"], ["down", null], ["down", "right"]];
+  rows.forEach(([rise, side], n) => {
+    const [i, j] = [n % 3, Math.floor(n / 3)];
+    const action = rise ?? side;
+    if (!action) return;
+    // las de afuera se estiran: el pulgar no mira dónde apoya
+    const r = cell(i, j);
+    const [a, b] = [i === 0 ? 0 : r.x, i === 2 ? r.x + r.w + 12 : r.x + r.w];
+    const [c, d] = [j === 0 ? r.y - 8 : r.y, j === 2 ? r.y + r.h + 30 : r.y + r.h];
+    zones.push({ action, cross: true, more: rise && side ? side : undefined, x: a, y: c, w: b - a, h: d - c });
+  });
+  return { zones, cross: { up: cell(1, 0), left: cell(0, 1), right: cell(2, 1), down: cell(1, 2) } };
+}
+
 /** `top`: desde dónde hay lugar para la palanca. `screenW`: el ancho de toda la pantalla, en píxeles de menú. */
-export function layPad(w: number, h: number, top: number, screenW: number): Pad {
+export function layPad(w: number, h: number, top: number, screenW: number, moves: Moves): Pad {
   const short = h > w ? w : Math.max(h, screenW * PHONE_ASPECT);
   // en pantallas muy bajas mandan los topes, para no tapar el juego
   const fit = (part: number, cap: number) => Math.round(Math.min(short * part, h * cap));
@@ -37,8 +64,13 @@ export function layPad(w: number, h: number, top: number, screenW: number): Pad 
   // se puede tocar un poco afuera del dibujo; los de adelante ganan
   const grown = (action: Action, r: Rect, by: number): Zone => ({ action, x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
   const zones = [grown("jump", jump, 2), grown("pistol", pistol, 2), grown("rifle", rifle, 2), grown("carry", carry, 2), grown("roll", roll, 3), grown("rifle", rifle, 8), grown("carry", carry, 8), grown("jump", jump, 9), grown("roll", roll, 9), grown("pistol", pistol, 9)];
+  // con el teléfono parado el brazo derecho queda justo arriba del botón de rodar
+  if (moves === "cross") {
+    const { cross, zones: ways } = layCross(fit(PART.cross, 0.155), low);
+    return { zones: [...zones, ...ways], stickArea: null, cross, buttons };
+  }
   // la palanca termina antes del primer botón: con el teléfono parado quedan cerca
-  return { zones, stickArea: { x: 0, y: top, w: Math.floor(Math.min(w * 0.46, roll.x - 6)), h: h - top }, buttons };
+  return { zones, stickArea: { x: 0, y: top, w: Math.floor(Math.min(w * 0.46, roll.x - 6)), h: h - top }, cross: null, buttons };
 }
 
 const discs = new Map<string, HTMLCanvasElement>();
@@ -59,6 +91,9 @@ function disc(g: G, cx: number, cy: number, r: number, c: string, ring = false) 
 }
 
 const ARROW = ["....w....", "...www...", "..wwwww..", ".wwwwwww.", "wwwwwwwww", "...www...", "...www...", "...www..."];
+/** La misma flecha, para los otros lados. */
+const turned = (rows: string[]) => Array.from({ length: rows[0].length }, (_, i) => rows.map((r) => r[i]).join(""));
+const WAYS: Record<Way, string[]> = { up: ARROW, down: [...ARROW].reverse(), left: turned(ARROW), right: turned([...ARROW].reverse()) };
 const DODGE = ["w..w...", ".w..w..", "..w..w.", ".w..w..", "w..w..."];
 const POD = [".MMMMMM.", "MMMMMMMM", "MrrrrrrM", "MrryyrrM", "MryYYyrM", "MryYYyrM", "MrryyrrM", "MrrrrrrM", "MMMMMMMM"];
 /** Una mano que levanta. */
@@ -75,8 +110,9 @@ export function drawPad(g: G, pad: Pad, stick: Stick, held: (a: Action) => boole
   const gun = RIFLE[gary.mode];
   const ready = gary.ammo >= gun.cost;
   const near = Math.abs(capsule.body.x - gary.body.x) < 22 && Math.abs(capsule.body.y - gary.body.y) < 18;
-  const knob = (action: keyof Pad["buttons"], fill: [string, string], edge: string, img: HTMLCanvasElement, scale = 1, dim = false) => {
-    const r = pad.buttons[action];
+  const at: Partial<Record<Action, Rect>> = { ...pad.buttons, ...pad.cross };
+  const knob = (action: keyof Pad["buttons"] | Way, fill: [string, string], edge: string, img: HTMLCanvasElement, scale = 1, dim = false) => {
+    const r = at[action]!;
     const [cx, cy, radius] = [Math.round(r.x + r.w / 2), Math.round(r.y + r.h / 2), Math.floor(r.w / 2) - 1];
     const on = held(action);
     g.globalAlpha = on ? 0.82 : 0.4;
@@ -95,9 +131,10 @@ export function drawPad(g: G, pad: Pad, stick: Stick, held: (a: Action) => boole
   knob("pistol", [PAL.oliveDark, PAL.olive], PAL.line, pistol, size(pad.buttons.pistol, pistol.width));
   const rifle = weaponIcon("rifle", gun.tint, gary.ammo);
   knob("rifle", [PAL.sparkDark, PAL.spark], ready ? NEON[gun.tint][2] : PAL.stoneLight, rifle, size(pad.buttons.rifle, rifle.width, 0.86), !ready);
-  if (capsule.state === "none") {
-    // todavía no hay cápsula: las manos son para el que se cayó
-    const reach = !!w.squad.within(gary.body);
+  const other = !!w.squad.within(gary.body) || w.farewells.reach(gary.body) || !!w.machines.near(gary.body);
+  if (capsule.state === "none" || capsule.state === "sealed" || other) {
+    // las manos son para el que se cayó, o para una consola
+    const reach = other;
     knob("carry", [PAL.lineDark, PAL.line], reach ? (Math.floor(w.t * 7) % 2 ? PAL.emberHot : PAL.line) : PAL.stoneLight, icon("hand", HAND, { w: PAL.skin, y: PAL.lineDark, Y: PAL.line }), size(pad.buttons.carry, 11, 0.76), !reach);
   } else {
     const useful = gary.loaded || (near && capsule.state !== "stolen");
@@ -105,6 +142,7 @@ export function drawPad(g: G, pad: Pad, stick: Stick, held: (a: Action) => boole
   }
   const rested = gary.rollRest <= 0 && gary.roll <= 0;
   knob("roll", [PAL.night, PAL.stone], rested ? PAL.hullEdge : PAL.stoneLight, icon("dodge", DODGE, { w: PAL.bone }), size(pad.buttons.roll, 8, 0.74), !rested);
+  if (pad.cross) for (const way of ["left", "right", "up", "down"] as const) knob(way, [PAL.night, PAL.stone], PAL.stoneLight, icon(way, WAYS[way], { w: PAL.bone }), size(pad.cross[way], 11, 0.6));
   if (!stick.active) return;
   g.globalAlpha = 0.75;
   disc(g, stick.ox, stick.oy, 17, PAL.stone, true);

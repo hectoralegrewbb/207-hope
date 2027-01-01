@@ -16,7 +16,7 @@ const FEET = { x: 34, y: 56 };
 /** La estela: cada cuánto deja una copia y cuánto dura. Mientras se ve, no lo pueden lastimar. */
 const GHOST = { every: 0.05, life: 0.18, alpha: 0.3, max: 5 };
 /** Parado, para empezar. */
-const STILL: GaryState = { dir: 1, vx: 0, vy: 0, grounded: true, loaded: false, low: false, roll: -1, stride: 0, sinceHurt: 99, down: -1, squash: 0, aiming: false, angle: 0, muzzle: { x: 16, y: -17 }, weapon: "pistol", kick: 0, tint: "plain", charge: 0, scarf: [] };
+const STILL: GaryState = { dir: 1, vx: 0, vy: 0, grounded: true, loaded: false, low: false, roll: -1, stride: 0, sinceHurt: 99, reaching: false, down: -1, squash: 0, aiming: false, angle: 0, muzzle: { x: 16, y: -17 }, weapon: "pistol", kick: 0, tint: "plain", charge: 0, scarf: [] };
 type Ghost = { img: HTMLCanvasElement; x: number; y: number; dir: 1 | -1; age: number };
 
 export type GaryShot = {

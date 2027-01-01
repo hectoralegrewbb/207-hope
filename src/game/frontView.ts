@@ -6,7 +6,7 @@ import { drawFarBurst } from "@/art/farWar";
 import { drawBanner } from "@/art/banner";
 import { beaconWreck } from "@/art/beaconArt";
 import { drawSoldier, type SoldierLook } from "@/art/soldier";
-import type { Mate } from "@/game/mates";
+import { onDuty, type Mate } from "@/game/mates";
 import type { World } from "@/game/world";
 
 /** Cómo se ve la zona por liberar: faroles, banderas, compañeros, los que caen del cielo y la oscuridad que avanza. */
@@ -18,7 +18,7 @@ const near = (w: World, x: number, r: number) => x > w.view.x - r && x < w.view.
 export function frontLights(w: World): Light[] {
   const out: Light[] = [];
   for (const l of w.front.lamps) if (l.lit > 0.05 && near(w, l.x, 110)) out.push({ x: l.x, y: l.y + 8, r: 104 * l.lit, a: 0.8 * l.lit, tint: "gold" });
-  for (const r of w.refuges) if (r.flag && r.lit && near(w, r.x, 100) && !gone(w, r.x)) out.push({ x: r.x, y: r.y - 16, r: 84 + Math.sin(w.t * 8 + r.x) * 4, a: 0.8, tint: "gold" });
+  for (const r of w.refuges) if (r.made !== "fire" && r.lit && near(w, r.x, 100) && !gone(w, r.x)) out.push({ x: r.x, y: r.y - 16, r: 84 + Math.sin(w.t * 8 + r.x) * 4, a: 0.8, tint: "gold" });
   // la boca del subte queda prendida: es adonde hay que llegar
   const { shelter, ground } = w.plan;
   if (shelter !== undefined && w.fall?.begun() && near(w, shelter, 120)) out.push({ x: shelter, y: ground - 34, r: 104 + Math.sin(w.t * 6) * 3, a: 0.92, tint: "gold" });
@@ -42,10 +42,11 @@ export function drawLamps(g: G, w: World, camX: number, camY: number, t: number)
 
 export function drawFlags(g: G, w: World, camX: number, camY: number, t: number) {
   for (const r of w.refuges) {
-    if (!r.flag || !r.lit || !near(w, r.x, 40)) continue;
+    if (r.made === "fire" || !r.lit || !near(w, r.x, 40)) continue;
     const art = beaconWreck();
-    g.drawImage(art.right, Math.round(r.x - camX) - Math.floor(art.w / 2), Math.round(r.y - camY) - 21);
-    drawBanner(g, Math.round(r.x - camX), Math.round(r.y - camY) - 7, clamp((r.age - 0.45) / 1.1, 0, 1), t);
+    const fallen = r.made === "beacon";
+    if (fallen) g.drawImage(art.right, Math.round(r.x - camX) - Math.floor(art.w / 2), Math.round(r.y - camY) - 21);
+    drawBanner(g, Math.round(r.x - camX), Math.round(r.y - camY) - (fallen ? 7 : 0), clamp((r.age - (fallen ? 0.45 : 0)) / (fallen ? 1.1 : 0.5), 0, 1), t);
   }
 }
 
@@ -58,6 +59,7 @@ function lookOf(m: Mate, t: number): SoldierLook {
   const { body } = m;
   const base = { look: m.look, dir: m.dir, angle: m.angle, kick: m.kick > 0.3 };
   const slow = (Math.floor(t * 1.7 + m.look * 0.6) % 2) * 0.9;
+  if (m.duty && onDuty(m)) return { ...base, clip: m.duty.pose, k: m.duty.pose === "stand" ? slow : (Math.floor(t * (m.duty.pose === "hold" ? 9 : 4)) % 2) * 0.9, angle: 0.3, kick: false };
   if (m.mood === "down") return { ...base, clip: m.clock < 0.2 ? "hurt" : m.lost ? "lost" : "down", k: slow };
   if (m.mood === "rise") return { ...base, clip: "rise", k: m.clock / 0.62 };
   if (m.mood === "cheer") return { ...base, clip: "cheer", k: (Math.floor(t * 5 + m.look) % 2) * 0.9 };
@@ -72,24 +74,29 @@ function lookOf(m: Mate, t: number): SoldierLook {
 export function drawMates(g: G, w: World, camX: number, camY: number, t: number, level: (x: number, y: number) => number) {
   for (const m of w.squad.list) {
     const { body } = m;
-    if (!near(w, body.x, 30)) continue;
+    if (m.gone || !near(w, body.x, 30)) continue;
     const blink = m.safe > 0 && m.mood !== "down" && m.mood !== "rise" && Math.floor(t * 18) % 2 === 1;
     drawSoldier(g, Math.round(body.x) - camX, Math.round(body.y) - camY, lookOf(m, t), Math.min(DIM, level(body.x, body.y - 14)), blink ? 0.4 : 1);
   }
 }
 
-/** Una flecha sobre cada caído que se puede levantar; más grande cuando Gary ya llega. */
+/** Una flecha para abajo: ahí se usa la mano. `big`: Gary ya llega. */
+function drawHandMark(g: G, x: number, y: number, big: boolean, t: number) {
+  const [cx, at] = [Math.round(x), Math.round(y - Math.abs(Math.sin(t * 5)) * 3)];
+  const size = big ? 5 : 3;
+  for (let i = 0; i <= size + 1; i++) dot(g, cx - size - 1 + i, at - 1 + i, PAL.void, (size + 1 - i) * 2 + 1, 1);
+  for (let i = 0; i < size; i++) dot(g, cx - size + 1 + i, at + i, big && Math.floor(t * 9) % 2 ? PAL.emberHot : PAL.line, (size - i) * 2 - 1, 1);
+}
+
+/** Sobre cada caído que se puede levantar, sobre la que quedó colgada y sobre las consolas sin usar. */
 export function drawHelpMarks(g: G, w: World, camX: number, camY: number, t: number) {
-  if (w.squad.grim) return;
-  const close = w.squad.within(w.gary.body);
-  for (const m of w.squad.list) {
-    if (m.mood !== "down" || m.lost || !near(w, m.body.x, 10)) continue;
-    const big = m === close;
-    const [x, y] = [Math.round(m.body.x - camX), Math.round(m.body.y - camY - 24 - Math.abs(Math.sin(t * 5)) * 3)];
-    const size = big ? 5 : 3;
-    for (let i = 0; i <= size + 1; i++) dot(g, x - size - 1 + i, y - 1 + i, PAL.void, (size + 1 - i) * 2 + 1, 1);
-    for (let i = 0; i < size; i++) dot(g, x - size + 1 + i, y + i, big && Math.floor(t * 9) % 2 ? PAL.emberHot : PAL.line, (size - i) * 2 - 1, 1);
-  }
+  const { body } = w.gary;
+  const close = w.squad.within(body);
+  if (!w.squad.grim) for (const m of w.squad.list) if (m.mood === "down" && !m.lost && !m.gone && near(w, m.body.x, 10)) drawHandMark(g, m.body.x - camX, m.body.y - camY - 24, m === close, t);
+  const spot = w.farewells.spot();
+  if (spot) drawHandMark(g, spot.x - camX, spot.y - camY - 17, w.farewells.reach(body), t);
+  const used = w.machines.near(body);
+  for (const c of w.machines.consoles) if (!c.used && near(w, c.plan.x, 10)) drawHandMark(g, c.plan.x - camX, c.plan.y - camY - 33, c === used, t);
 }
 
 // ---------- los que caen ----------

@@ -4,6 +4,8 @@ import { bake, type Sprite } from "@/core/pixelArt";
 import { avenueArt } from "@/art/avenueArt";
 import { paintDeck, paintGirder } from "@/art/bridgeArt";
 import { cityArt, isCity } from "@/art/cityArt";
+import { paintCeiling, paintHullFloor } from "@/art/hullArt";
+import { isShip, shipArt } from "@/art/shipArt";
 import { bar, box, disc, forge, type Metal } from "@/art/forge";
 import { shots } from "@/art/wear";
 import { drawText } from "@/core/font";
@@ -140,11 +142,15 @@ function steps(g: G, b: Block) {
   for (let i = 0; i < b.w / 30; i++) dot(g, b.x + rand(i * 7 + b.x) * (b.w - 5), b.y, PAL.void, 2 + rand(i) * 4, 2);
 }
 
-const BLOCKS = { street, concrete, rubble, wall, barricade, steps, deck: paintDeck };
+/** La plataforma del montacargas se dibuja aparte: se mueve y se parte. */
+const apart = () => undefined;
+const BLOCKS = { street, concrete, rubble, wall, barricade, steps, deck: paintDeck, hull: paintHullFloor, ceiling: paintCeiling, lift: apart };
 export const paintBlock = (g: G, b: Block) => BLOCKS[b.made](g, b);
 
 export function paintLedge(g: G, l: Ledge) {
   if (l.made === "none") return;
+  // la pasarela también: se corta
+  if (l.made === "grate") return;
   if (l.made === "girder") return paintGirder(g, l.x, l.y, l.w);
   if (l.made === "plank") {
     dot(g, l.x - 1, l.y - 1, PAL.void, l.w + 2, 6);
@@ -264,7 +270,7 @@ const OWN: Partial<Record<DecorKind, () => Sprite>> = { truck, grave, flag, fall
 const ready = new Map<DecorKind, Sprite>();
 export function decorArt(kind: DecorKind): Sprite {
   let s = ready.get(kind);
-  if (!s) ready.set(kind, (s = OWN[kind] ? OWN[kind]!() : isCity(kind) ? cityArt(kind) : avenueArt(kind as Parameters<typeof avenueArt>[0])));
+  if (!s) ready.set(kind, (s = OWN[kind] ? OWN[kind]!() : isCity(kind) ? cityArt(kind) : isShip(kind) ? shipArt(kind) : avenueArt(kind as Parameters<typeof avenueArt>[0])));
   return s;
 }
 /** `x` es el centro e `y`, el piso. */

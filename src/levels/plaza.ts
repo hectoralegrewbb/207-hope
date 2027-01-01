@@ -57,7 +57,7 @@ export const PLAZA: LevelPlan = {
   sky: { dawn: 0.3, light: 0.64, beams: 9, heart: true },
   start: { x: 190, y: GROUND },
   capsule: null,
-  shelter: 150,
+  shelter: 150, after: "briefing",
   beacons: [
     { x: 540, y: GROUND, from: -80, to: 720, calls: ["guard", "drone", "guard"], most: 3, every: 4, health: 92 },
     { x: 1108, y: GROUND - 20, from: 720, to: 1500, calls: ["guard", "mine", "drone", "shield"], most: 3, every: 4.2, health: 74, dome: true },

@@ -21,7 +21,9 @@ road(-80, [[2880, 0], [2904, 8], [2992, 16], [3016, 8], [3150, 0], [3174, 8], [3
 // ---------- A. A cuestas ----------
 block("concrete", -60, 130, 76);
 block("concrete", 16, 42, 22);
-put("lamppost", 118);
+// la que los bajó de la nave
+put("escapePod", 104);
+put("lamppost", 164);
 block("barricade", 184, 12, 30);
 put("busstop", 262);
 bus("bus", 352);
@@ -92,7 +94,7 @@ export const AVENUE: LevelPlan = {
     { x: HOUSE.x + 2, y: GROUND - HOUSE.top + 2, w: HOUSE.w - 4, h: HOUSE.top - 2, light: 0.16, seed: 3 },
   ],
   fires: [
-    { x: 150, y: GROUND - 2, size: 11 }, { x: 448, y: GROUND - 2, size: 9 }, { x: 772, y: GROUND - 36, size: 10 }, { x: 890, y: GROUND - 2, size: 9 }, { x: 1196, y: GROUND - 2, size: 13 }, { x: 1484, y: GROUND - 2, size: 10 },
+    { x: 92, y: GROUND - 30, size: 12 }, { x: 150, y: GROUND - 2, size: 11 }, { x: 448, y: GROUND - 2, size: 9 }, { x: 772, y: GROUND - 36, size: 10 }, { x: 890, y: GROUND - 2, size: 9 }, { x: 1196, y: GROUND - 2, size: 13 }, { x: 1484, y: GROUND - 2, size: 10 },
     { x: 1712, y: GROUND - 30, size: 15 }, { x: 2060, y: GROUND - 2, size: 12 }, { x: 2944, y: GROUND - 15, size: 16 }, { x: 3120, y: GROUND - 2, size: 10 }, { x: 3330, y: GROUND - 2, size: 13 }, { x: 3590, y: GROUND - 2, size: 10 }, { x: 4010, y: GROUND - 2, size: 12 },
   ],
   triggers: [

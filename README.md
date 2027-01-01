@@ -19,12 +19,12 @@ npm run dev        # http://localhost:8080
 
 | | Teclado | Joystick | Celular |
 | --- | --- | --- | --- |
-| Moverse y apuntar | Flechas o WASD | Palanca o cruz | Palanca, a la izquierda |
+| Moverse y apuntar | Flechas o WASD | Palanca o cruz | A la izquierda: palanca o botones, se elige en Opciones |
 | Saltar | Espacio o Z | A | Flecha |
 | Rodar | Shift, L, V o Q | B, LB o LT | Flechas dobles |
 | Danger | X o J | X | Pistola (tira sola si hay uno en la línea; se apaga en Opciones) |
 | Danger Pitfer | C o K | RB o RT | Rifle |
-| Levantar a un compañero, cargar o apoyar la cápsula | E o F | Y | Mano, o cápsula |
+| Levantar a un compañero, usar una consola, cargar o apoyar la cápsula | E o F | Y | Mano, o cápsula |
 | Pausa | Esc o P | Start | Arriba a la derecha |
 
 Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es agacharse; abajo y salto sobre una tabla, bajarse.
@@ -36,7 +36,7 @@ Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es 
 | 1 | El barrio | La pelea ya empezó. Tres balizas en línea; acá se aprende lo básico |
 | 2 | El puente | Está a pedazos y abajo hay agua. Bombardeo, escuderos y una baliza arriba de la torre |
 | 3 | La plaza | Tres balizas en cualquier orden, dos con campana |
-| 4 | La nave | Falta |
+| 4 | La nave | Montacargas, cintas, prensas, láseres y consolas. Ahí está lo que fueron a buscar. Jefe: el custodio |
 | 5 | La avenida | Con la cápsula a cuestas, hasta el subte. Jefe: máquina de guerra |
 
 Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
@@ -45,6 +45,7 @@ Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 
 - **Liberar una zona.** Las naves clavan balizas y por ellas bajan los robots. Al romper una, vuelven los faroles de ese tramo, sube la bandera del 207 y queda como refugio. Con la última, la zona queda libre. Las que tienen campana solo se abren cuando llaman; la perforante les entra siempre.
 - **El escuadrón.** Unos siguen a Gary y otros cuidan un lugar. Pelean solos, pegan poco y los robots también les tiran. Si uno cae, se lo levanta con la mano: vuelve a pelear y pasa diez balas.
+- **Las máquinas de la nave.** Las prensas avisan y aplastan a todos, también a los robots. Los láseres se prenden y se apagan; rodando se cruzan igual. Las cintas arrastran. Si te caés en un hueco, volvés golpeado.
 - **Esquivar.** Mientras rueda, a Gary le pasan los tiros; en el aire puede rodar una vez por salto. Agachado, los tiros derechos le pasan por arriba. Con la cápsula a cuestas también salta, se agacha y esquiva, con una zancada más corta.
 - **La cápsula.** A cuestas da luz, cura a Gary de a poco y ella también se recupera; pero pesa, y solo queda una mano libre, la de la Danger. Apoyada, Gary pelea suelto y con el rifle, pero los robots van por ella. A cuestas recibe los tiros que vienen de atrás.
 - **Danger:** pistola, balas sin límite, poco daño.
@@ -70,6 +71,8 @@ Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 | Baliza | No tira: llama robots del cielo | Darle hasta que se rompe; las minas también la lastiman |
 | Cargador | Engancha la cápsula apoyada y se la lleva | Romperlo antes de que salga de la pantalla |
 | Mina | Corre y explota; es baja | Agacharse para darle, saltarla o alejarse |
+| Torreta | Cuelga del techo, sigue con la mira y tira cuando la línea se queda quieta | Tirar para arriba, o moverse cuando fija |
+| El custodio | Jefe: cae con las garras, barre con un rayo, tira abanicos y llama a otros | Cuando queda clavado, al ojo. El rayo se cruza rodando |
 | Máquina de guerra | Jefe: tiros derechos, pisotón con onda y morteros | Al ojo, cuando lo abre |
 
 ## Código
@@ -78,13 +81,14 @@ TypeScript, Vite y Canvas 2D, con el núcleo de Iluminary: la misma paleta, la l
 
 - `src/core/`: lo que no sabe de este juego. `input.ts` (teclado, joystick y táctil dicen lo mismo), `display.ts`, `lighting.ts`, `pixelArt.ts` (dibujos como matrices de letras, contorno y giro), `palette.ts` (**todo color sale de acá**), `font.ts`, `fx.ts`, `menu.ts` y `clay.ts` (figuras hechas con volúmenes, que se sombrean enteras y sin contorno).
 - `src/art/gary/`: Gary. `rig.ts` (el esqueleto), `clips.ts` (**las poses de cada movimiento**), `actor.ts` (elige qué está haciendo y pasa de una pose a otra), `body.ts` (ropa y cabeza; los ojos no se ven nunca), `weapons.ts` y `view.ts`. El mismo cuerpo, con otra ropa, viste a los demás: `src/art/soldier.ts`.
-- `src/art/`: el resto de los dibujos, sin reglas. `warSky.ts` (el cielo y cuánto día queda), `farWar.ts` (los que pelean atrás), `skyline.ts`, `scenery.ts` (hornea el fondo por tramos), `streetArt.ts`, `cityArt.ts`, `bridgeArt.ts`, `roomArt.ts`, `town/` (los edificios de Iluminary), `boom.ts` (explosiones), `beaconArt.ts`, `robotArt.ts`, `walkerArt.ts` y `pod.ts` (la cápsula).
+- `src/art/`: el resto de los dibujos, sin reglas. `warSky.ts` (el cielo y cuánto día queda), `farWar.ts` (los que pelean atrás), `skyline.ts`, `scenery.ts` (hornea el fondo por tramos), `streetArt.ts`, `cityArt.ts`, `bridgeArt.ts`, `roomArt.ts`, `town/` (los edificios de Iluminary), `boom.ts` (explosiones), `beaconArt.ts`, `robotArt.ts`, `walkerArt.ts`, `keeperArt.ts` y `pod.ts` (la cápsula). De la nave: `hullArt.ts` (paredes, piso y luces), `shipArt.ts` (lo suelto), `machineArt.ts` (lo que se mueve) y `altitude.ts` (lo que se ve desde arriba).
 - `src/game/`: las reglas.
-  - `world.ts` (un paso del juego), `combat.ts` (disparar y quién lastima a quién), `gary.ts` (**movimiento y salto**), `arsenal.ts` (**las armas, las balas y qué suelta cada robot**), `shots.ts`, `items.ts`, `director.ts` (quién aparece y cuándo), `barrage.ts` (lo que cae del cielo) y `camera.ts`.
+  - `world.ts` (un paso del juego), `combat.ts` (disparar y quién lastima a quién), `gary.ts` (**movimiento y salto**), `arsenal.ts` (**las armas, las balas y qué suelta cada robot**), `shots.ts`, `items.ts`, `director.ts` (quién aparece y cuándo), `barrage.ts` (lo que cae del cielo) y `camera.ts` (**cuánto se mueve la cámara peleando y caminando**).
   - `front.ts` (balizas y faroles), `mates.ts` (**cómo pelean los compañeros**), `capsule.ts` y `pack.ts` (la cápsula y Gary), `fall.ts` (el final del nivel 3).
-  - `render.ts`, `frontView.ts`, `hud.ts`, `touchPad.ts` y `screens.ts` dibujan; `game.ts` une todo: pantallas, niveles y bucle. `world.ts` no dibuja la escena: por eso se puede probar sin navegador.
+  - `machines/` (cintas, prensas, láseres, compuertas y consolas), `lift.ts` (el montacargas) y `farewells/` (lo que le pasa al escuadrón en la nave, un archivo por cada uno).
+  - `render.ts`, `frontView.ts`, `shipView.ts`, `hud.ts`, `touchPad.ts` (**los botones del celular**) y `screens.ts` dibujan; `game.ts` une todo: pantallas, niveles y bucle. `world.ts` no dibuja la escena: por eso se puede probar sin navegador.
 - `src/game/foes/`: un archivo por robot. Para sumar uno: su archivo, su nombre en `RobotKind` y su renglón en `index.ts`.
 - `src/levels/`: los niveles son datos (`types.ts`). Se arman con las piezas de `yard.ts` y el orden está en `index.ts`. Para sumar uno: su archivo y su renglón ahí.
-- `src/scenes/`: lo que se mira y no se juega.
+- `src/scenes/`: lo que se mira y no se juega. Cada nivel dice en `after` cuál va después.
 - `src/game/texts.ts`: **todo lo que se lee.** Los diálogos los escribe Hector y van en `STORY`; los que hay ahora son provisorios.
 - `src/audio/`: efectos en `sfx.ts`; en `songs/`, tres temas prestados de Iluminary hasta que estén los propios. Para usar un archivo, `FILES` en `music.ts`.

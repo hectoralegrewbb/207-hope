@@ -2,7 +2,9 @@ import type { FoeMaker } from "@/game/foes/foe";
 import { createDrone } from "@/game/foes/drone";
 import { createGuard, createShield } from "@/game/foes/guard";
 import { createHauler } from "@/game/foes/hauler";
+import { createKeeper } from "@/game/foes/keeper";
 import { createMine } from "@/game/foes/mine";
+import { createTurret } from "@/game/foes/turret";
 import { createWalker } from "@/game/foes/walker";
 import type { RobotKind } from "@/levels/types";
 
@@ -14,4 +16,6 @@ export const FOES: Record<RobotKind, FoeMaker> = {
   hauler: createHauler,
   mine: createMine,
   walker: createWalker,
+  turret: createTurret,
+  keeper: createKeeper,
 };

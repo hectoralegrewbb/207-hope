@@ -5,7 +5,7 @@ import { NEON, PAL } from "@/core/palette";
 import { bake, outlined, type Sprite } from "@/core/pixelArt";
 import { signArt } from "@/art/itemArt";
 import { MAX_AMMO, RIFLE } from "@/game/arsenal";
-import { powerOf } from "@/game/capsule";
+import { inPlay, powerOf } from "@/game/capsule";
 import { MAX_HEALTH } from "@/game/gary";
 import { BOSSES, NOTICES, ROUNDS, TIPS, WORDS } from "@/game/texts";
 import { GAINED_TIME, type World } from "@/game/world";
@@ -82,7 +82,7 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
   }
   if (world.front.beacons.length) drawZone(g, world, t);
   // la cápsula: una barra
-  if (capsule.state !== "waiting" && capsule.state !== "none") {
+  if (inPlay(capsule)) {
     const power = powerOf(capsule);
     const hit = capsule.sinceHit < 0.3;
     const bar = 42;
@@ -141,9 +141,10 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
     }
   } else if (notice && !world.lost) {
     const a = fadeOf(notice.age, 2.1);
-    const alert = notice.id === "ambush" || notice.id === "bossIn" || notice.id === "stolen" || notice.id === "retreat";
+    const alert = notice.id === "ambush" || notice.id === "bossIn" || notice.id === "stolen" || notice.id === "retreat" || notice.id === "alarm";
     if (a >= 1 || Math.floor(a * 16) % 2) {
-      const text = NOTICES[notice.id];
+      // el jefe entra con su nombre
+      const text = notice.id === "bossIn" ? BOSSES[world.plan.arenas.find((a) => a.boss)!.waves[0].foes[0].kind] : NOTICES[notice.id];
       const big = alert || notice.id === "go" || notice.id === "free";
       const y = Math.round(h * 0.34);
       drawTextCentered(g, text, w / 2, y, alert ? (Math.floor(t * 8) % 2 ? PAL.rose : PAL.bone) : PAL.emberHot, big ? 2 : 1, PAL.void);

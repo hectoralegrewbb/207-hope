@@ -1,7 +1,8 @@
 import { chase, clamp, goTo, rand } from "@/core/draw";
 import { PAL } from "@/core/palette";
 import { tipOf } from "@/art/gary/weapons";
-import { blocked, createBody, floorAt, midY, moveBody, touches, type Body, type Land } from "@/game/body";
+import type { SoldierClip } from "@/art/soldier";
+import { blocked, createBody, floorAt, midY, moveBody, touches, type Body } from "@/game/body";
 import { onScreen, type Foe } from "@/game/foes/foe";
 import type { World } from "@/game/world";
 import type { MatePlan } from "@/levels/types";
@@ -18,6 +19,7 @@ const GRAVITY = 1050;
 const HEALTH = 3;
 /** Dónde va cada uno de los que siguen, desde Gary y hacia donde está lo que falta. */
 const SLOTS = [-32, 36, -64, 70];
+const APART = 40;
 /** Si hay con quién pelear, aguanta más lejos antes de correr a su lugar. */
 const LOOSE = { calm: 40, fight: 124, there: 8 };
 const SIGHT = { x: 178, y: 96 };
@@ -33,6 +35,11 @@ const HELP_REACH = { x: 22, y: 22 };
 const THANKS = 10;
 
 export type Mood = "stand" | "duck" | "hurt" | "down" | "rise" | "cheer";
+/**
+ * Algo que tiene que hacer sí o sí: ir a `x` y quedarse en esa pose. Mientras tanto no pelea ni lo lastiman. `led`: lo mueve
+ * otro. `haste`: cuánto más rápido que siempre corre.
+ */
+export type Duty = { x: number; pose: SoldierClip; dir?: 1 | -1; led?: boolean; haste?: number };
 export type Mate = {
   body: Body;
   dir: 1 | -1;
@@ -53,8 +60,13 @@ export type Mate = {
   left: number;
   /** Estaba caído de antes: hasta que Gary no lo levanta, ahí se queda. */
   waits: boolean;
+  duty: Duty | null;
+  /** Ya no hay quien lo levante: la próxima caída es la última. */
+  doomed: boolean;
   /** Cayó y no se levanta más. */
   lost: boolean;
+  /** Ya no está en el nivel. */
+  gone: boolean;
 };
 
 export type Squad = {
@@ -71,26 +83,39 @@ export type Squad = {
   /** A quién toca un círculo. */
   at: (x: number, y: number, r: number) => Mate | null;
   cheer: () => void;
+  /** El que tiene esa cara, si sigue estando. */
+  who: (look: number) => Mate | undefined;
+  /** Lo pone en pie, esté como esté. */
+  rouse: (m: Mate) => void;
+  /** Nadie va más a la izquierda que esto. */
+  least: number;
   step: (w: World, dt: number) => void;
 };
 
+/** Colgado o cayendo: ya no está apoyado en nada. */
+const adrift = (m: Mate) => m.duty?.led || m.duty?.pose === "fall";
 /** Está en pie: los robots lo ven y le pueden pegar. */
-export const standing = (m: Mate) => m.mood !== "down" && m.mood !== "rise";
+export const standing = (m: Mate) => !m.gone && m.mood !== "down" && m.mood !== "rise" && !adrift(m);
+/** Llegó adonde tenía que ir. */
+export const onDuty = (m: Mate) => !!m.duty && (adrift(m) || Math.abs(m.duty.x - m.body.x) < 5);
 
-/** Lo más cerca de `x` donde hay piso firme a los dos lados: nadie elige pararse en un hueco. */
-function firmNear(land: Land, x: number, y: number): number {
-  for (let d = 0; d < 72; d += 8) for (const at of [x + d, x - d]) if (floorAt(land, at - 11, y) && floorAt(land, at + 11, y)) return at;
+/** Lo más cerca de `x` donde hay piso firme a los dos lados y nada que aplaste: nadie elige pararse en un hueco. */
+function firmNear({ land, machines }: World, x: number, y: number): number {
+  const pressed = (at: number) => machines.presses.some((p) => at > p.rect.x - 9 && at < p.rect.x + p.rect.w + 9) || machines.lasers.some((l) => Math.abs(l.plan.x - at) < 22);
+  for (let d = 0; d < 96; d += 8) for (const at of [x + d, x - d]) if (floorAt(land, at - 11, y) && floorAt(land, at + 11, y) && !pressed(at)) return at;
   return x;
 }
+/** Lo que sobresale hasta acá arriba de la calle todavía es calle; más alto son techos y paredes. */
+const TALL = 70;
 /** El piso de la calle en `x`, si hay. */
-function streetAt(land: Land, x: number): number | null {
-  const tops = land.blocks.filter((b) => x > b.x && x < b.x + b.w).map((b) => b.y);
+function streetAt({ land, plan }: World, x: number): number | null {
+  const tops = land.blocks.filter((b) => x > b.x && x < b.x + b.w && b.y > plan.ground - TALL).map((b) => b.y);
   return tops.length ? Math.min(...tops) : null;
 }
 
 const recruit = (p: MatePlan, ground: number): Mate => ({
   body: createBody(p.x, p.y ?? ground, SIZE.w, SIZE.h), dir: 1, look: p.look, post: p.stay ? p.x : null, mood: p.hurt ? "down" : "stand", clock: rand(p.x) * 2, health: p.hurt ? 0 : HEALTH, safe: 0,
-  walking: false, stride: 0, angle: 0, kick: 0, cool: 0.3 + rand(p.x) * 0.9, left: 0, waits: !!p.hurt, lost: false,
+  walking: false, stride: 0, angle: 0, kick: 0, cool: 0.3 + rand(p.x) * 0.9, left: 0, waits: !!p.hurt, duty: null, doomed: false, lost: false, gone: false,
 });
 
 export function createSquad(plans: MatePlan[], ground: number): Squad {
@@ -141,18 +166,20 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
   }
 
   /** Va a su lugar: sube lo que se sube, salta lo que se salta, y no se tira al vacío. */
-  function walk(w: World, m: Mate, goal: number, dt: number) {
+  function walk(w: World, m: Mate, goal: number, dt: number, hurry = 1) {
     const { body } = m;
     // saltando un hueco no se arrepiente
-    if (!body.grounded && w.plan.water !== undefined) return;
+    if (!body.grounded && w.plan.deep) return;
     const gap = goal - body.x;
     const way = Math.sign(gap);
     m.dir = way < 0 ? -1 : 1;
     m.angle = 0;
     m.left = 0;
-    let speed = way * RUN;
+    let speed = way * RUN * hurry;
     if (body.grounded) {
-      if (body.wall === way) body.vy = JUMP;
+      // delante de una prensa o de un láser, espera
+      if (!m.duty && w.machines.risky(body.x + way * 8, body.x + way * 26) && !w.machines.risky(body.x - 6, body.x + 6)) speed = 0;
+      else if (body.wall === way) body.vy = JUMP;
       else if (!floorAt(w.land, body.x + way * 9, body.y)) {
         // toma envión en el momento: con poca carrera no llegaba
         if (floorAt(w.land, body.x + way * 74, body.y)) Object.assign(body, { vy: JUMP, vx: way * RUN });
@@ -171,21 +198,42 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
     const { view, gary } = w;
     if (m.post !== null || m.waits || onScreen(w, body.x, 50) || Math.abs(gary.body.x - body.x) < view.w * 0.5 + 110) return;
     const x = gary.body.x > body.x ? view.x - 16 : view.x + view.w + 16;
-    const y = streetAt(w.land, x);
-    if (y === null || (w.plan.water !== undefined && y > w.plan.water)) return;
+    const y = streetAt(w, x);
+    if (y === null || x < squad.least) return;
     Object.assign(body, { x, y, vx: 0, vy: 0, drop: 0 });
     if (!standing(m)) { become(m, "stand"); m.health = HEALTH; }
   }
 
-  /** Se cayó al agua: sale trepando por el borde más cercano. */
+  /** Se cayó en un hueco: sale trepando por el borde más cercano. */
   function climbOut(w: World, m: Mate) {
-    const { water } = w.plan;
+    const { deep } = w.plan;
     const { body } = m;
-    if (water === undefined || body.y < water + 14) return;
-    w.effects.fx.burst(body.x, water, PAL.waterLight, 14, 110, 90);
-    w.audio.splash();
-    const shore = [14, 30, 46, 62, 78].flatMap((d) => [body.x + d, body.x - d]).find((x) => (streetAt(w.land, x) ?? Infinity) < water);
-    Object.assign(body, { x: shore ?? w.gary.body.x, y: streetAt(w.land, shore ?? w.gary.body.x) ?? w.plan.ground, vx: 0, vy: -150, grounded: false });
+    if (!deep || body.y < deep.y + 14) return;
+    if (deep.made === "water") {
+      w.effects.fx.burst(body.x, deep.y, PAL.waterLight, 14, 110, 90);
+      w.audio.splash();
+    }
+    const shore = [14, 30, 46, 62, 78, 110, 150, 200].flatMap((d) => [body.x + d, body.x - d]).find((x) => x > squad.least && streetAt(w, x) !== null);
+    Object.assign(body, { x: shore ?? w.gary.body.x, y: streetAt(w, shore ?? w.gary.body.x) ?? w.plan.ground, vx: 0, vy: -150, grounded: false });
+  }
+
+  /** Va adonde tiene que ir, a las corridas, y se queda en la pose. Colgado no se mueve, y cayendo nada lo frena. */
+  function serve(w: World, m: Mate, duty: Duty, dt: number) {
+    const { body } = m;
+    if (duty.led) return;
+    body.vy = Math.min(420, body.vy + GRAVITY * dt);
+    if (duty.pose === "fall") {
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+      return;
+    }
+    if (Math.abs(duty.x - body.x) > 4) walk(w, m, duty.x, dt, duty.haste ?? 1.3);
+    else {
+      body.vx = 0;
+      body.x = goTo(body.x, duty.x, 50 * dt);
+      if (duty.dir) m.dir = duty.dir;
+    }
+    moveBody(body, w.land, dt);
   }
 
   function dodge(w: World, m: Mate) {
@@ -200,15 +248,26 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
     }
   }
 
+  /** Adentro de los límites, y nunca encima de Gary. */
+  function placeFor(w: World, x: number): number {
+    const from = Math.max(squad.least, w.bounds.from + 12);
+    const to = w.bounds.to - 12;
+    const at = clamp(x, from, to);
+    const gary = w.gary.body.x;
+    if (Math.abs(at - gary) > APART * 0.6) return at;
+    return gary + APART < to ? gary + APART : Math.max(from, gary - APART);
+  }
+
   function stepMate(w: World, m: Mate, slot: number, dt: number) {
     const { body } = m;
     m.clock += dt;
     m.safe = Math.max(0, m.safe - dt);
     m.kick = Math.max(0, m.kick - dt * 14);
+    if (m.duty) return serve(w, m, m.duty, dt);
     body.vy = Math.min(380, body.vy + GRAVITY * dt);
     const ahead = w.fall?.begun() ? Math.sign((w.plan.shelter ?? 0) - w.gary.body.x) : Math.sign((w.front.nearest(w.gary.body.x)?.body.x ?? Infinity) - w.gary.body.x) || 1;
-    const spot = m.post ?? w.gary.body.x + ahead * SLOTS[slot % SLOTS.length];
-    const goal = w.plan.water === undefined ? spot : firmNear(w.land, spot, w.plan.ground);
+    const spot = m.post ?? placeFor(w, w.gary.body.x + ahead * SLOTS[slot % SLOTS.length]);
+    const goal = w.plan.deep ? firmNear(w, spot, w.plan.ground) : spot;
     const gap = Math.abs(goal - body.x);
     const foe = m.mood === "stand" || m.mood === "duck" ? prey(w, m) : null;
     dodge(w, m);
@@ -217,13 +276,13 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
     if (m.mood === "hurt" && m.clock > TIME.hurt) become(m, "stand");
     if (m.mood === "cheer" && m.clock > TIME.cheer) become(m, "stand");
     if (m.mood === "rise" && m.clock > TIME.rise) { become(m, "stand"); m.cool = 0.5; }
-    if (m.mood === "down" && !m.lost && !m.waits && !w.squad.grim && calm > RECOVER + slot * 0.4) { become(m, "rise"); m.health = HEALTH; }
+    if (m.mood === "down" && !m.lost && !m.waits && !m.doomed && !w.squad.grim && calm > RECOVER + slot * 0.4) { become(m, "rise"); m.health = HEALTH; }
 
     m.walking = m.mood === "stand" && gap > (m.walking ? LOOSE.there : foe ? LOOSE.fight : LOOSE.calm);
     if (m.walking) walk(w, m, goal, dt);
     else {
       // en el aire no frena: si estaba saltando un hueco, lo termina
-      if (body.grounded || w.plan.water === undefined) body.vx = goTo(body.vx, 0, (m.mood === "hurt" ? 260 : 900) * dt);
+      if (body.grounded || !w.plan.deep) body.vx = goTo(body.vx, 0, (m.mood === "hurt" ? 260 : 900) * dt);
       if (foe) fight(w, m, foe, dt);
       else {
         m.angle = chase(m.angle, 0.24, 5, dt);
@@ -237,8 +296,13 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
   }
 
   const squad: Squad = {
-    list, grim: false, helped: 0,
-    within: (b) => (squad.grim ? null : list.find((m) => m.mood === "down" && !m.lost && Math.abs(m.body.x - b.x) < HELP_REACH.x && Math.abs(m.body.y - b.y) < HELP_REACH.y) ?? null),
+    list, grim: false, helped: 0, least: -Infinity,
+    who: (look) => list.find((m) => m.look === look && !m.gone && !m.lost),
+    rouse(m) {
+      if (!standing(m)) become(m, "stand");
+      m.health = HEALTH;
+    },
+    within: (b) => (squad.grim ? null : list.find((m) => m.mood === "down" && !m.lost && !m.doomed && !m.gone && Math.abs(m.body.x - b.x) < HELP_REACH.x && Math.abs(m.body.y - b.y) < HELP_REACH.y) ?? null),
     help(w) {
       const m = squad.within(w.gary.body);
       if (!m) return false;
@@ -255,14 +319,14 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
       return true;
     },
     hurt(w, m, fromX, amount = 1) {
-      if (!standing(m) || m.safe > 0) return;
+      if (!standing(m) || m.safe > 0 || m.duty) return;
       m.health -= amount;
       m.safe = TIME.safe;
       m.left = 0;
       m.body.vx = (Math.sign(m.body.x - fromX) || 1) * 70;
       m.body.vy = -80;
       become(m, m.health > 0 ? "hurt" : "down");
-      m.lost = squad.grim && m.health <= 0;
+      m.lost = (squad.grim || m.doomed) && m.health <= 0;
       w.audio.mateHurt(m.health <= 0);
       w.effects.fx.burst(m.body.x, midY(m.body), PAL.paint, 5, 70);
     },
@@ -271,7 +335,7 @@ export function createSquad(plans: MatePlan[], ground: number): Squad {
     step(w, dt) {
       calm = w.foes.some((f) => f.kind !== "beacon" && onScreen(w, f.body.x, 30)) ? 0 : calm + dt;
       let slot = 0;
-      for (const m of list) stepMate(w, m, m.post === null ? slot++ : 0, dt);
+      for (const m of list) if (!m.gone) stepMate(w, m, m.post === null && !m.duty ? slot++ : 0, dt);
     },
   };
   return squad;

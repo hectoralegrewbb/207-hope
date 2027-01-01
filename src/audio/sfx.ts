@@ -191,6 +191,34 @@ export const sfx = {
     noise(5.5, { gain: 0.16, freq: 70, sweep: 120, type: "lowpass", brown: true, attack: 2.4 });
     tone(41, 5, { type: "sine", gain: 0.13, slide: 14, attack: 1.8 });
   },
+  // ---------- la nave ----------
+  /** Una compuerta que se mueve. */
+  gate() {
+    noise(0.9, { gain: 0.11, freq: 180, sweep: 90, type: "lowpass", brown: true, attack: 0.05 });
+    tone(74, 0.8, { type: "sawtooth", gain: 0.035, slide: 18, filter: 420 });
+  },
+  console() {
+    [0, 2, 1, 4].forEach((i, k) => tone(chordTone(i, 5), 0.08, { type: "p25", gain: 0.03, at: k * 0.07, filter: 3600, echo: 0.3 }));
+  },
+  laser() {
+    tone(1250, 0.14, { type: "p25", gain: 0.022, slide: -420, filter: 4200 });
+    noise(0.16, { gain: 0.04, freq: 3000, type: "bandpass", q: 1.4 });
+  },
+  /** Se le fue de la mano. */
+  slip() {
+    noise(0.14, { gain: 0.1, freq: 1100, sweep: -700, type: "bandpass", q: 1.2 });
+    tone(392, 1.5, { type: "triangle", gain: 0.06, slide: -250, at: 0.06, attack: 0.02, echo: 0.55 });
+  },
+  /** La alarma de adentro: lejos y todo el tiempo. */
+  siren() {
+    tone(392, 0.9, { type: "p50", gain: 0.022, slide: 130, filter: 1300, attack: 0.08, echo: 0.4 });
+    tone(330, 0.9, { type: "p50", gain: 0.018, slide: 110, at: 0.9, filter: 1100, echo: 0.4 });
+  },
+  launch() {
+    noise(2.6, { gain: 0.34, freq: 320, sweep: -230, type: "lowpass", brown: true, attack: 0.02, echo: 0.3 });
+    tone(58, 1.8, { type: "sine", gain: 0.18, slide: -22 });
+    tone(880, 1.2, { type: "sawtooth", gain: 0.03, slide: -700, filter: 2400, echo: 0.3 });
+  },
   // ---------- alrededor ----------
   blast(near: boolean) {
     noise(0.8, { gain: near ? 0.3 : 0.12, freq: 260, sweep: -200, type: "lowpass", brown: true, echo: 0.25 });

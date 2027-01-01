@@ -6,10 +6,12 @@ export const WORDS = {
   title: ["207", "HOPE"],
   who: "Gary · Escuadrón 207",
   level: "Nivel",
-  menu: { play: "Jugar", resume: "Continuar", levels: "Niveles", options: "Opciones", back: "Volver", keepOn: "Seguir", retry: "Volver al refugio", restart: "Empezar el nivel", quit: "Salir al inicio", again: "Jugar de nuevo", next: "Siguiente" },
+  menu: { play: "Jugar", resume: "Continuar", levels: "Niveles", options: "Opciones", back: "Volver", keepOn: "Seguir", retry: "Volver al refugio", restart: "Empezar el nivel", quit: "Salir al inicio", again: "Jugar de nuevo", next: "Siguiente", start: "Empezar" },
   /** Un nivel que todavía no está hecho. */
   missing: "Falta",
-  options: { music: "Música", sfx: "Efectos", shake: "Temblor", haptics: "Vibración", auto: "Pistola sola", on: "Sí", off: "No" },
+  options: { music: "Música", sfx: "Efectos", shake: "Temblor", haptics: "Vibración", auto: "Pistola sola", moves: "Moverse con", on: "Sí", off: "No" },
+  /** Los controles de moverse, a elección. */
+  moves: { stick: "Palanca", cross: "Botones" },
   weapons: { pistol: "Danger", rifle: "Danger Pitfer" },
   paused: "Pausa",
   loading: "Cargando",
@@ -31,7 +33,7 @@ export const LOSSES = { gary: "Gary cayó", light: "La cápsula se apagó", stol
 
 export const NOTICES = {
   ambush: "¡Emboscada!",
-  bossIn: "Máquina de guerra",
+  bossIn: "",
   go: "¡Seguí!",
   stolen: "¡Se la llevan!",
   empty: "Sin balas",
@@ -41,20 +43,21 @@ export const NOTICES = {
   beacon: "Una menos",
   free: "¡Zona libre!",
   retreat: "¡Al subte!",
+  alarm: "¡A la salida!",
 };
 
-export const BOSSES: Record<string, string> = { walker: "Máquina de guerra" };
+export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", keeper: "El custodio" };
 
 /** Consejos: con teclas y con el dedo. Se muestran una vez, en el lugar donde hacen falta. */
 export const TIPS: Record<string, { keys: string; touch: string }> = {
-  first: { keys: "X o J: Danger. Arriba: tirás para arriba. Abajo, en el aire: para abajo", touch: "Arrastrá a la izquierda para moverte. La Danger tira sola si hay uno en la línea" },
+  first: { keys: "X o J: Danger. Arriba: tirás para arriba. Abajo, en el aire: para abajo", touch: "A la izquierda te movés: en Opciones elegís palanca o botones. La Danger tira sola si hay uno en la línea" },
   beacon: { keys: "Las balizas llaman robots. Rompelas todas para liberar la zona", touch: "Las balizas llaman robots. Rompelas todas para liberar la zona" },
   mate: { keys: "E o F: levantar a un compañero. Vuelve a pelear y te pasa balas", touch: "Botón de la mano: levantar a un compañero. Vuelve a pelear y te pasa balas" },
   water: { keys: "Saltá los huecos. Si te caés, el agua golpea", touch: "Saltá los huecos. Si te caés, el agua golpea" },
   climb: { keys: "Está arriba de la torre: subí por las plataformas", touch: "Está arriba de la torre: subí por las plataformas" },
   dome: { keys: "Esta tiene campana: pegale cuando llama, o con la perforante", touch: "Esta tiene campana: pegale cuando llama, o con la perforante" },
   jump: { keys: "Espacio o Z: saltar. Mantené para saltar más", touch: "Flecha: saltar. Mantené para saltar más" },
-  dodge: { keys: "Shift o L: rodar entre los tiros. Abajo: agacharte y que pasen por arriba", touch: "Flechas dobles: rodar entre los tiros. Palanca abajo: agacharte y que pasen por arriba" },
+  dodge: { keys: "Shift o L: rodar entre los tiros. Abajo: agacharte y que pasen por arriba", touch: "Flechas dobles: rodar entre los tiros. Abajo: agacharte y que pasen por arriba" },
   drop: { keys: "Encima te cura, pero pesa. E: apoyarla para pelear", touch: "Encima te cura, pero pesa. El mismo botón la apoya para pelear" },
   rifle: { keys: "C o K: Danger Pitfer. Las balas salen de los robots, hasta 100", touch: "Danger Pitfer: las balas salen de los robots, hasta 100" },
   core: { keys: "Algunos sueltan su núcleo: la bala del rifle cambia", touch: "Algunos sueltan su núcleo: la bala del rifle cambia" },
@@ -63,15 +66,20 @@ export const TIPS: Record<string, { keys: string; touch: string }> = {
   hauler: { keys: "Si la apoyás, los cargadores vienen a llevársela", touch: "Si la apoyás, los cargadores vienen a llevársela" },
   shield: { keys: "El escudo frena la pistola. Saltalo, o atravesalo con la perforante", touch: "El escudo frena la pistola. Saltalo, o atravesalo con la perforante" },
   barrage: { keys: "Lo rosa avisa dónde va a caer. No te quedes quieto", touch: "Lo rosa avisa dónde va a caer. No te quedes quieto" },
+  press: { keys: "Las prensas avisan en rosa. Pasá cuando suben", touch: "Las prensas avisan en rosa. Pasá cuando suben" },
+  laser: { keys: "Esperá a que se apague. Rodando también lo cruzás", touch: "Esperá a que se apague. Rodando también lo cruzás" },
+  console: { keys: "E o F: usar la consola", touch: "Botón de la mano: usar la consola" },
+  keeper: { keys: "Cuando cae queda clavado, con el ojo abierto: ahí. El rayo se cruza rodando", touch: "Cuando cae queda clavado, con el ojo abierto: ahí. El rayo se cruza rodando" },
+  take: { keys: "E o F: cargarla", touch: "El botón de la cápsula la carga" },
   boss: { keys: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto", touch: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto" },
 };
 
 /** El resumen al terminar un nivel. */
 export const SUMMARY = {
-  free: "Zona libre", arrived: "Llegaron al subte", next: "Continuará", mission: "Próxima misión",
-  /** Después de la misión: el nivel que sigue todavía no está. */
+  free: "Zona libre", arrived: "Llegaron al subte", escaped: "Salió de la nave", next: "Continuará", mission: "Próxima misión",
+  /** Después de la misión, si el nivel que sigue todavía no está. */
   pending: "Falta hacerla. Lo que viene después ya se juega",
-  time: "Tiempo", robots: "Robots", hits: "Golpes a la cápsula", helped: "Levantados",
+  time: "Tiempo", robots: "Robots", hits: "Golpes a la cápsula", helped: "Levantados", squad: "Escuadrón 207",
 };
 
 /** La historia. Provisorio: son las palabras con las que Hector contó la misión, hasta que escriba los diálogos. */

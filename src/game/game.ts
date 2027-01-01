@@ -11,7 +11,7 @@ import { podPhase } from "@/art/pod";
 import { warmSoldiers } from "@/art/soldier";
 import { foeInLine } from "@/game/aimHelp";
 import { createCamera, stepCamera, type Camera } from "@/game/camera";
-import { powerOf } from "@/game/capsule";
+import { inPlay, powerOf } from "@/game/capsule";
 import { drawHud } from "@/game/hud";
 import { createStage, type Stage } from "@/game/render";
 import { loadSave, storeSave } from "@/game/save";
@@ -21,7 +21,7 @@ import { drawPad, layPad } from "@/game/touchPad";
 import { FROM_START, NOTHING, createWorld, type Command, type Progress, type World } from "@/game/world";
 import { CAMPAIGN, nextPlayable } from "@/levels";
 import { AVENUE } from "@/levels/avenue";
-import { createBriefing, type Scene } from "@/scenes/briefing";
+import { createScene, type Scene } from "@/scenes";
 
 /** Une todo: en qué pantalla se está, el paso del tiempo y qué se dibuja. Las reglas del juego están en world.ts. */
 
@@ -29,7 +29,7 @@ type Mode = "load" | "title" | "levels" | "options" | "play" | "pause" | "clear"
 
 /** Segundos entre perder y volver al refugio, y entre llegar y el resumen. */
 const RETRY_AFTER = 1.9;
-const END_AFTER = { walk: 2.4, free: 0.9 };
+const END_AFTER = { walk: 2.4, free: 0.9, launched: 1.5 };
 /** La pelea sigue sonando un rato después del último robot. */
 const CALM_AFTER = 5;
 /** A qué altura de la pantalla va el piso: con el dedo, más arriba, para que los botones no tapen la calle. */
@@ -147,8 +147,8 @@ export function startGame(root: HTMLElement) {
     save.progress = { last: -1, lit: [], kit: { ammo: world.gary.ammo, mode: world.gary.mode } };
     storeSave(save);
     dark = 1;
-    if (world.plan.shelter === undefined) return go("clear");
-    scene = createBriefing(audio);
+    if (!world.plan.after) return go("clear");
+    scene = createScene(world.plan.after, audio);
     resize();
     go("scene");
   }
@@ -163,6 +163,7 @@ export function startGame(root: HTMLElement) {
     const open = (next: Mode) => () => { before = mode; go(next); };
     const quit: MenuItem = { label: m.quit, run: toTitle };
     const back: MenuItem = { label: m.back, run: () => go(before) };
+    const moves: MenuItem = { label: WORDS.options.moves, value: WORDS.moves[save.moves], run: () => { save.moves = save.moves === "stick" ? "cross" : "stick"; storeSave(save); } };
     const next = nextPlayable(level);
     const onward = (label: string): MenuItem[] => (next < 0 ? [] : [{ label, run: () => enter(next, save.progress) }]);
     if (mode === "title") return [
@@ -171,9 +172,9 @@ export function startGame(root: HTMLElement) {
     ];
     if (mode === "levels") return [...CAMPAIGN.map((c, i): MenuItem => ({ label: titleOf(i), value: c.plan ? "" : WORDS.missing, run: () => { if (c.plan) enter(i); } })), { ...back, run: () => go("title") }];
     if (mode === "pause") return [{ label: m.keepOn, run: () => go("play") }, { label: world.refuge < 0 ? m.restart : m.retry, run: () => play(world.progress()) }, { label: m.options, run: open("options") }, quit];
-    if (mode === "options") return [toggle(WORDS.options.music, "music"), toggle(WORDS.options.sfx, "sfx"), toggle(WORDS.options.shake, "shake"), toggle(WORDS.options.haptics, "haptics"), ...(isTouch() ? [toggle(WORDS.options.auto, "auto")] : []), back];
+    if (mode === "options") return [toggle(WORDS.options.music, "music"), toggle(WORDS.options.sfx, "sfx"), toggle(WORDS.options.shake, "shake"), toggle(WORDS.options.haptics, "haptics"), ...(isTouch() ? [moves, toggle(WORDS.options.auto, "auto")] : []), back];
     if (mode === "clear") return [...onward(m.next), { label: m.again, run: () => enter(level) }, quit];
-    if (mode === "mission") return [...onward(next < 0 ? "" : CAMPAIGN[next].name), quit];
+    if (mode === "mission") return [...onward(next === level + 1 ? m.start : (CAMPAIGN[next]?.name ?? "")), quit];
     return [];
   }
 
@@ -181,10 +182,13 @@ export function startGame(root: HTMLElement) {
     if (mode === "pause") return { title: WORDS.paused };
     if (mode === "options") return { title: WORDS.menu.options };
     if (mode === "levels") return { title: WORDS.menu.levels };
-    if (mode === "mission") return { title: SUMMARY.mission, big: CAMPAIGN[level + 1].name, note: SUMMARY.pending };
+    if (mode === "mission") return { title: SUMMARY.mission, big: CAMPAIGN[level + 1].name, note: CAMPAIGN[level + 1].plan ? undefined : SUMMARY.pending };
     const { stats, squad, plan } = world;
     const rows: [string, string][] = [[SUMMARY.time, clockOf(stats.time)], [SUMMARY.robots, String(stats.robots)], plan.capsule ? [SUMMARY.hits, String(stats.capsuleHits)] : [SUMMARY.helped, String(squad.helped)]];
-    return plan.beacons.length ? { title: SUMMARY.free, big: plan.name, rows } : { title: SUMMARY.arrived, rows, note: nextPlayable(level) < 0 ? SUMMARY.next : undefined };
+    if (plan.beacons.length) return { title: SUMMARY.free, big: plan.name, rows };
+    // de la nave sale uno solo
+    if (plan.farewells) return { title: SUMMARY.escaped, rows: [...rows, [SUMMARY.squad, `1/${plan.mates.length + 1}`]] };
+    return { title: SUMMARY.arrived, rows, note: nextPlayable(level) < 0 ? SUMMARY.next : undefined };
   }
 
   function stepMenu() {
@@ -231,14 +235,17 @@ export function startGame(root: HTMLElement) {
     if (world.lost && world.lost.age > RETRY_AFTER) play(world.progress());
     else if (world.won > endAfter()) finish();
   }
-  const endAfter = () => (world.plan.exit === undefined ? END_AFTER.free : END_AFTER.walk);
+  const endAfter = () => (world.boarded ? END_AFTER.launched : world.plan.exit === undefined ? END_AFTER.free : END_AFTER.walk);
 
   function stepScene(dt: number) {
     const s = scene!;
     s.step(dt, input.pressed("confirm") || input.pressed("pistol") || input.taps.length > 0);
     if (s.done() || input.pressed("back")) {
       dark = 1;
-      go("mission");
+      // la misión deja paso al próximo nivel; las demás, al resumen
+      if (world.plan.after === "briefing") return go("mission");
+      closeScene();
+      go("clear");
     }
   }
 
@@ -253,7 +260,7 @@ export function startGame(root: HTMLElement) {
     // el latido de la cápsula, cuando no hay nadie más haciendo ruido
     const { capsule, gary } = world;
     const now = podPhase(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit });
-    if (now < phase && mode === "play" && !fighting && !world.lost && capsule.state !== "none") audio.heart(Math.max(0, 1 - Math.abs(capsule.body.x - gary.body.x) / 150));
+    if (now < phase && mode === "play" && !fighting && !world.lost && (inPlay(capsule) || capsule.state === "waiting")) audio.heart(Math.max(0, 1 - Math.abs(capsule.body.x - gary.body.x) / 150));
     phase = now;
     nextBoom -= dt;
     if (nextBoom > 0 || mode === "load" || scene) return;
@@ -311,7 +318,7 @@ export function startGame(root: HTMLElement) {
   }
 
   function drawPlay(ui: typeof display.ui, touch: boolean) {
-    const pad = touch ? layPad(fit.w, fit.h, fit.bandY + 30, display.fullWidth()) : null;
+    const pad = touch ? layPad(fit.w, fit.h, fit.bandY + 30, display.fullWidth(), save.moves) : null;
     input.setZones(pad?.zones ?? [], pad?.stickArea ?? null);
     ui.save();
     ui.translate(0, fit.bandY);

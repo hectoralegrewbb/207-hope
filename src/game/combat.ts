@@ -1,8 +1,8 @@
 import type { Vec } from "@/core/clay";
-import { rand } from "@/core/draw";
+import { rand, type Rect } from "@/core/draw";
 import { NEON, PAL } from "@/core/palette";
 import { PISTOL, PULSE, RIFLE, SHELL, type Gun } from "@/game/arsenal";
-import { blocked, midY, touches, type Body } from "@/game/body";
+import { blocked, expel, midY, touches, type Body } from "@/game/body";
 import { exposed, hurtCapsule } from "@/game/capsule";
 import { onScreen, type Foe, type Hit } from "@/game/foes/foe";
 import { AIM_VECTOR, READY, hurtBox, hurtGary, isSafe, muzzleAt } from "@/game/gary";
@@ -34,6 +34,10 @@ export type Combat = {
   /** Una pata de la máquina (`hard`: un pisotón), y el rayo de las naves. */
   crush: (x: number, ground: number, reach: number, hard: boolean) => void;
   scorch: (x: number, half: number) => void;
+  /** Una prensa que cae en ese lugar: golpea a todos, también a los robots, y los saca de abajo. */
+  stamp: (r: Rect) => void;
+  /** Un láser, de `top` a `low`. */
+  burn: (x: number, top: number, low: number, half: number) => void;
 };
 
 export function createCombat(w: World, setDown: () => void): Combat {
@@ -255,8 +259,23 @@ export function createCombat(w: World, setDown: () => void): Combat {
   const under = (b: Body, x: number, reach: number) => Math.abs(b.x - x) < reach + b.w / 2;
   const mates = (hit: (b: Body) => boolean, x: number) => { for (const m of w.squad.list) if (hit(m.body)) w.squad.hurt(w, m, x); };
 
+  function stamp({ x, w: wide, y, h }: Rect) {
+    const middle = x + wide / 2;
+    const ground = y + h;
+    const full = { x, y, w: wide, h: h + 90 };
+    const under = (b: Body) => Math.abs(b.x - middle) < (b.w + wide) / 2 - 1 && b.y > ground && b.y < ground + 90;
+    if (under(gary.body)) { hitGary(1, middle); expel(gary.body, full); }
+    if (exposed(capsule) && under(capsule.body)) { hitCapsule(WEAR.slam, capsule.body.x, midY(capsule.body)); expel(capsule.body, full); }
+    for (const m of w.squad.list) if (under(m.body)) { w.squad.hurt(w, m, middle); expel(m.body, full); }
+    for (const f of [...w.foes]) if (!f.gone && !f.boss && under(f.body)) hitFoe(f, { damage: 20, kind: "blast", x: f.body.x, y: midY(f.body), dx: 0, dy: 1 });
+  }
+
   return {
-    shoot, hitGary, hitCapsule, fell,
+    shoot, hitGary, hitCapsule, fell, stamp,
+    burn(x, top, low, half) {
+      const box = hurtBox(gary);
+      if (!isSafe(gary) && Math.abs(box.x - x) < half + box.w / 2 && box.y > top && box.y - box.h < low) hitGary(1, x);
+    },
     stepShots: (dt) => shots.step(dt, shotHits, (s) => void burstAt(s), prey),
     blast(x, y, radius, power) {
       effects.boom(x, y, "mid");

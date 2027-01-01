@@ -69,11 +69,16 @@ function drawRiver(g: G, view: View, y: number, camX: number, dawn: number, t: n
   }
 }
 
-/** `ground`: a qué altura de la pantalla está la calle. `camX`: por dónde va la cámara. `river`: debajo de la ciudad hay agua. */
-export function drawWarSky(g: G, view: View, camX: number, ground: number, t: number, sky: Sky, river = false) {
+/** Lo que bajan las naves al subir: poco, porque se está yendo hacia ellas. Lo de más abajo baja mucho más. */
+const CLIMB = { fleet: 0.05, city: 1 };
+/**
+ * `ground`: a qué altura de la pantalla está la calle. `camX`: por dónde va la cámara. `river`: debajo de la ciudad hay agua.
+ * `rise`: a cuánto de la calle se está.
+ */
+export function drawWarSky(g: G, view: View, camX: number, ground: number, t: number, sky: Sky, { river = false, rise = 0 } = {}) {
   // lo de lejos se mueve menos, también para arriba y para abajo
   const rest = view.h * 0.84;
-  const at = (k: number) => Math.round(rest + (ground - rest) * k);
+  const at = (k: number) => Math.round(rest + (ground - rest) * k + rise * (k < 0.2 ? CLIMB.fleet : k * CLIMB.city));
   const { dawn } = sky;
   const lift = Math.round(Math.min(1, dawn * 1.15) * RISE);
   dot(g, 0, 0, PAL.void, view.w, view.h);

@@ -70,6 +70,8 @@ export type Gary = {
   mode: RifleMode;
   loaded: boolean;
   scarf: Vec[];
+  /** Arrodillado en un borde, con la mano para abajo. */
+  reaching: boolean;
   /** Cayó: segundos desde entonces, o -1. */
   down: number;
   squash: number;
@@ -78,7 +80,7 @@ export type Gary = {
 const SCARF = 7;
 export const createGary = (x: number, y: number): Gary => ({
   body: createBody(x, y, SIZE.w, SIZE.h), dir: 1, health: MAX_HEALTH, mend: 0, safe: 0, sinceHurt: 99, aim: "side", angle: 0, low: false, roll: 0, rollTime: ROLL.time, rollRest: 0, rollBuffer: 0, airRolled: false, coyote: 0, buffer: 0, sinceJump: 9, stride: 0,
-  weapon: "pistol", rifleOut: 0, ready: 0, kick: 0, cool: 0, ammo: 0, mode: "burst", loaded: false, scarf: Array.from({ length: SCARF }, () => ({ x, y: y - 19 })), down: -1, squash: 0,
+  weapon: "pistol", rifleOut: 0, ready: 0, kick: 0, cool: 0, ammo: 0, mode: "burst", loaded: false, scarf: Array.from({ length: SCARF }, () => ({ x, y: y - 19 })), reaching: false, down: -1, squash: 0,
 });
 
 export const isSafe = (p: Gary) => p.safe > 0 || p.roll > 0 || p.down >= 0;

@@ -84,6 +84,9 @@ export function airborne(vy: number, loaded: boolean): Pose {
 export const CROUCH: Pose = { hip: { x: -3.6, y: -6 }, lean: 0.9, head: -0.66, near: planted(3.2), far: lifted(-5.4, 1.6, 1.1), nearHand: { x: 4, y: 4 }, farHand: { x: 4, y: 4 }, curl: 0, spin: 0 };
 export const HAUL_CROUCH: Pose = { hip: { x: -1.6, y: -6.2 }, lean: 0.9, head: -0.66, near: planted(4.8), far: lifted(-3.6, 1.6, 1.1), nearHand: { x: 4, y: 4 }, farHand: { x: 1.6, y: 2.4 }, curl: 0, spin: 0 };
 
+/** De rodillas en el borde: una mano apoyada y la otra estirada para abajo. */
+export const REACHING: Pose = { hip: { x: -4.4, y: -5.2 }, lean: 1.28, head: -0.2, near: planted(0.6), far: lifted(-7.4, 1.2, 1.2), nearHand: { x: 6.8, y: 7 }, farHand: { x: 0.4, y: 5.4 }, curl: 0, spin: 0 };
+
 /** Hecho un bollo. `k` va de 0 a 1 en toda la rodada: entra, da la vuelta y se abre. */
 const TUCK: Pose = { hip: { x: -3.2, y: -6.4 }, lean: 0.95, head: 0.8, near: lifted(2.6, 1.6, 0.35), far: lifted(1.4, 1.2, 0.35), nearHand: { x: 2.4, y: 5.2 }, farHand: { x: 2, y: 5.2 }, curl: 1, spin: 0 };
 export function tumble(k: number): Pose {

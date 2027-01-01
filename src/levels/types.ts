@@ -4,13 +4,13 @@ import type { Tower } from "@/art/town/facade";
 /** De qué está hecho un nivel. Son solo datos: los lee el juego, el dibujo y la prueba automática. */
 
 /** Lo que frena por todos lados. */
-export type BlockMade = "street" | "concrete" | "rubble" | "wall" | "barricade" | "deck" | "steps";
+export type BlockMade = "street" | "concrete" | "rubble" | "wall" | "barricade" | "deck" | "steps" | "hull" | "ceiling" | "lift";
 export type Block = Rect & { made: BlockMade };
 /** Se pisa desde arriba y se atraviesa desde abajo. `none`: el dibujo ya lo pone otra cosa, como el techo de un colectivo. */
-export type LedgeMade = "plank" | "balcony" | "floor" | "girder" | "none";
+export type LedgeMade = "plank" | "balcony" | "floor" | "girder" | "grate" | "none";
 export type Ledge = { x: number; y: number; w: number; made: LedgeMade };
 
-export type DecorKind = "bus" | "burntBus" | "busstop" | "newsstand" | "lamppost" | "phone" | "streetclock" | "truck" | "grave" | "fallenBot" | "subway" | "column" | "flag" | "car" | "carFlip" | "tree" | "trap" | "obelisk" | "fountain";
+export type DecorKind = "bus" | "burntBus" | "busstop" | "newsstand" | "lamppost" | "phone" | "streetclock" | "truck" | "grave" | "fallenBot" | "subway" | "column" | "flag" | "car" | "carFlip" | "tree" | "trap" | "obelisk" | "fountain" | "cargo" | "racks" | "pedestal" | "escapePod";
 export type Decor = { kind: DecorKind; x: number; y: number; flip?: boolean };
 /** Un tramo del puente: el cable va de una torre a otra y de ahí cuelga la calle. `up`: altura de las torres; `sag`, a cuánto baja. */
 export type Span = { from: number; to: number; up: number; sag: number };
@@ -20,11 +20,42 @@ export type Span = { from: number; to: number; up: number; sag: number };
  */
 export type Sky = { dawn: number; light: number; beams: number; heart?: boolean };
 
-/** Un lugar cerrado: tapa el cielo y baja la luz. */
-export type Room = Rect & { light: number; seed: number };
+/** Un lugar cerrado: tapa el cielo y baja la luz. Los de la nave dicen qué son; los demás, un departamento. */
+export type HullRoom = "dock" | "hangar" | "line" | "tunnel" | "chamber" | "bay";
+export type Room = Rect & { light: number; seed: number; made?: HullRoom };
+
+// ---------- máquinas ----------
+
+/** Cinta: arrastra lo que está apoyado encima. `speed`, en píxeles por segundo; negativo va a la izquierda. */
+export type BeltPlan = { x: number; y: number; w: number; speed: number };
+/** Prensa: baja de golpe una vez por vuelta. `at`: en qué parte de la vuelta arranca, de 0 a 1. */
+export type PressPlan = { x: number; y: number; w: number; every: number; at: number };
+/** Láser de piso a techo, que se prende y se apaga. */
+export type LaserPlan = { x: number; y: number; h: number; on: number; off: number; at: number };
+/**
+ * Tapa el paso. `door`: chapa. `barrier`: energía, se ve a través. Hay dos que no frenan a nadie: `vault`, la que guarda la
+ * cápsula, y `hatch`, la puerta de la de escape.
+ */
+export type GatePlan = { id: string; made: "door" | "barrier" | "vault" | "hatch"; x: number; y: number; w: number; h: number; open?: boolean };
+/** Consola: con la mano, abre la compuerta `opens`. */
+export type ConsolePlan = { x: number; y: number; opens: string };
+/** El montacargas: el piso que va de `from` a `to` sube durante `time` segundos como mínimo. `town`: de dónde sale. */
+export type LiftPlan = { from: number; to: number; time: number; town: Tower[] };
+export type MachinesPlan = { belts?: BeltPlan[]; presses?: PressPlan[]; lasers?: LaserPlan[]; gates?: GatePlan[]; consoles?: ConsolePlan[] };
+
+/**
+ * Cómo se queda cada compañero; `look` dice quién. Lo que pasa está en game/farewells/.
+ * `broken`: el piso se parte en `cut` cuando el montacargas va por `at`. `door`: sostiene la compuerta `gate` cuando Gary pasa
+ * por `at`. `hand`: se corta la pasarela que va de `from` a `to`. `launch`: se queda en la consola para que salga la otra.
+ */
+export type FarewellPlan =
+  | { kind: "broken"; look: number; at: number; cut: number }
+  | { kind: "door"; look: number; at: number; gate: string }
+  | { kind: "hand"; look: number; from: number; to: number }
+  | { kind: "launch"; look: number; console: number; pod: number };
 export type Fire = { x: number; y: number; size: number };
 
-export type RobotKind = "guard" | "shield" | "drone" | "hauler" | "mine" | "walker";
+export type RobotKind = "guard" | "shield" | "drone" | "hauler" | "mine" | "walker" | "turret" | "keeper";
 /** La baliza también recibe tiros y se rompe, pero no camina: la clava el nivel. */
 export type FoeKind = RobotKind | "beacon";
 /** `x` e `y` son el piso donde se para, o el centro si vuela. Con `sky` cae desde arriba, sea cual sea `y`. */
@@ -39,8 +70,11 @@ export type Trigger = { at: number; foes: Spawn[]; here?: boolean };
 export type BeaconPlan = { x: number; y: number; from: number; to: number; calls: RobotKind[]; most: number; every: number; health: number; dome?: boolean };
 /** Un compañero del 207. `stay`: cuida ese lugar; si no, sigue a Gary. `hurt`: ya está caído cuando se llega. */
 export type MatePlan = { x: number; y?: number; look: number; stay?: boolean; hurt?: boolean };
-/** La cámara se traba entre `from` y `to` hasta que no queda nadie. Cada oleada entra cuando quedan `left` o menos. */
-export type Arena = { id: string; at: number; from: number; to: number; waves: { left: number; foes: Spawn[] }[]; boss?: boolean };
+/**
+ * La cámara se traba entre `from` y `to` hasta que no queda nadie. Cada oleada entra cuando quedan `left` o menos, y no antes de
+ * `wait` segundos de la anterior. `opens`: la compuerta que se abre al terminar. `quiet`: empieza sin cartel.
+ */
+export type Arena = { id: string; at: number; from: number; to: number; waves: { left: number; wait?: number; foes: Spawn[] }[]; boss?: boolean; opens?: string; quiet?: boolean };
 /** Las naves bombardean mientras Gary esté en este tramo. */
 export type Barrage = { from: number; to: number; every: number };
 
@@ -58,18 +92,28 @@ export type LevelPlan = {
   h: number;
   /** Altura de la calle. */
   ground: number;
-  /** Hasta dónde llega el agua, si hay: lo que cae se hunde. */
-  water?: number;
+  /** Qué hay abajo de los huecos: lo que pasa de `y` no vuelve, y Gary vuelve golpeado. */
+  deep?: { y: number; made: "water" | "void" };
   sky: Sky;
+  /** A qué altura está el nivel sobre la ciudad, en píxeles. */
+  altitude?: number;
   start: { x: number; y: number };
-  /** Dónde espera la cápsula; `carried`, si ya la lleva. Null: todavía no apareció. */
-  capsule: { x: number; y: number; carried?: boolean } | null;
+  /**
+   * Dónde espera la cápsula. `carried`: ya la lleva. `sealed`: está atrás de esa compuerta. `opens`: lo que se abre al
+   * levantarla. Null: todavía no apareció.
+   */
+  capsule: { x: number; y: number; carried?: boolean; sealed?: string; opens?: string } | null;
   /** Llegar hasta acá con la cápsula encima termina el nivel. Los que no lo tienen terminan al caer la última baliza. */
   exit?: number;
   /** Después de la última baliza todo se cae, y hay que volver hasta acá. */
   shelter?: number;
   beacons: BeaconPlan[];
   mates: MatePlan[];
+  farewells?: FarewellPlan[];
+  lift?: LiftPlan;
+  machines?: MachinesPlan;
+  /** La escena que va después. */
+  after?: "briefing" | "descent";
   towers: Tower[];
   blocks: Block[];
   ledges: Ledge[];
@@ -82,6 +126,7 @@ export type LevelPlan = {
   barrages: Barrage[];
   crates: Crate[];
   pickups: Pickup[];
-  checkpoints: { x: number; y: number }[];
+  /** `banner`: en vez del tacho con fuego, Gary clava la bandera al pasar. */
+  checkpoints: { x: number; y: number; banner?: boolean }[];
   tips: Tip[];
 };
