@@ -1,0 +1,181 @@
+import { chordTone, noise, tone, vary } from "@/audio/synth";
+import type { RifleMode } from "@/game/arsenal";
+
+/** Los efectos del juego, todos sintetizados: onda cuadrada y triangular, ruido filtrado y un poco de eco. */
+
+export const sfx = {
+  // ---------- Gary ----------
+  step(heavy: boolean) {
+    noise(heavy ? 0.06 : 0.03, { gain: heavy ? 0.05 : 0.02, freq: vary(heavy ? 300 : 620, 200), type: "bandpass", q: 1.4 });
+  },
+  jump(heavy: boolean) {
+    tone(vary(heavy ? 150 : 210), 0.09, { type: "p50", gain: 0.03, slide: heavy ? 60 : 150, filter: 1500 });
+    noise(0.05, { gain: 0.03, freq: 900, type: "bandpass" });
+  },
+  land(hard: boolean) {
+    noise(hard ? 0.13 : 0.07, { gain: hard ? 0.2 : 0.1, freq: hard ? 240 : 420, type: "lowpass", brown: true });
+    tone(hard ? 68 : 95, hard ? 0.13 : 0.07, { type: "sine", gain: hard ? 0.15 : 0.06, slide: -25 });
+  },
+  roll() {
+    noise(0.2, { gain: 0.06, freq: 500, sweep: 700, type: "bandpass", q: 0.9 });
+    noise(0.05, { gain: 0.05, freq: 300, type: "lowpass", brown: true, at: 0.1 });
+  },
+  hurt() {
+    tone(vary(220), 0.16, { type: "p25", gain: 0.06, slide: -110, filter: 1500 });
+    noise(0.12, { gain: 0.14, freq: 700, sweep: -400, type: "lowpass" });
+  },
+  mend() {
+    tone(chordTone(1, 4), 0.3, { type: "triangle", gain: 0.05, attack: 0.03, echo: 0.4 });
+    tone(chordTone(3, 4), 0.34, { type: "triangle", gain: 0.04, at: 0.1, attack: 0.03, echo: 0.4 });
+  },
+  // ---------- armas ----------
+  /** Danger: seca y corta. */
+  pistol() {
+    noise(0.05, { gain: 0.12, freq: vary(1900, 250), type: "bandpass", q: 0.7 });
+    tone(vary(310, 60), 0.055, { type: "p50", gain: 0.045, slide: -190, filter: 2600 });
+    noise(0.09, { gain: 0.06, freq: 320, type: "lowpass", brown: true });
+  },
+  /** Danger Pitfer: la misma pólvora, con la energía cantando por encima. */
+  rifle(mode: RifleMode) {
+    noise(0.2, { gain: 0.16, freq: 380, sweep: -240, type: "lowpass", brown: true, echo: 0.25 });
+    if (mode === "pierce") {
+      tone(1480, 0.16, { type: "p25", gain: 0.05, slide: -1180, filter: 5200, echo: 0.3 });
+      noise(0.07, { gain: 0.12, freq: 3200, type: "bandpass", q: 0.8 });
+    } else if (mode === "spread") {
+      noise(0.16, { gain: 0.2, freq: 1300, sweep: -800, type: "bandpass", q: 0.5, echo: 0.2 });
+      tone(vary(130), 0.16, { type: "p50", gain: 0.06, slide: -70, filter: 900 });
+    } else {
+      tone(190, 0.3, { type: "triangle", gain: 0.1, slide: 420, vibrato: 0.05, echo: 0.4 });
+      noise(0.18, { gain: 0.05, freq: 900, sweep: 1400, type: "bandpass", q: 2 });
+    }
+  },
+  pulse() {
+    [0, 2, 4].forEach((i, k) => tone(chordTone(i, 4), 0.34, { type: "sine", gain: 0.06, at: k * 0.02, slide: 90, echo: 0.5 }));
+    noise(0.34, { gain: 0.14, freq: 260, sweep: 2600, type: "bandpass", q: 0.9, echo: 0.3 });
+  },
+  dry() {
+    noise(0.02, { gain: 0.1, freq: 2400, type: "bandpass", q: 3 });
+    tone(150, 0.07, { type: "p50", gain: 0.03, slide: -40, at: 0.04, filter: 700 });
+  },
+  mode() {
+    noise(0.025, { gain: 0.09, freq: 1700, type: "bandpass", q: 3 });
+    tone(520, 0.05, { type: "p25", gain: 0.03, at: 0.04, filter: 3000 });
+  },
+  charged() {
+    tone(chordTone(0, 5), 0.09, { type: "p25", gain: 0.022, filter: 3600 });
+    tone(chordTone(2, 5), 0.16, { type: "triangle", gain: 0.035, at: 0.06, echo: 0.4 });
+  },
+  mote() {
+    tone(chordTone(Math.floor(Math.random() * 4), 6), 0.09, { type: "triangle", gain: 0.026, echo: 0.35 });
+  },
+  // ---------- la cápsula ----------
+  /** Algo late ahí adentro. Muy bajo: se nota cuando todo lo demás se calla. */
+  heart(near: number) {
+    for (const [at, k] of [[0, 1], [0.27, 0.65]]) tone(56, 0.13, { type: "sine", gain: 0.11 * near * k, slide: -14, at });
+  },
+  lift() {
+    noise(0.08, { gain: 0.12, freq: 420, type: "bandpass", q: 2 });
+    [0, 1, 2].forEach((i) => tone(chordTone(i, 3), 0.5, { type: "sine", gain: 0.06, at: 0.04 + i * 0.07, attack: 0.04, echo: 0.45 }));
+  },
+  setDown() {
+    noise(0.09, { gain: 0.16, freq: 300, type: "lowpass", brown: true });
+    tone(chordTone(1, 3), 0.24, { type: "sine", gain: 0.05, slide: -30, echo: 0.3 });
+  },
+  thud() {
+    noise(0.16, { gain: 0.22, freq: 210, type: "lowpass", brown: true });
+    tone(82, 0.16, { type: "sine", gain: 0.14, slide: -26 });
+    tone(vary(1130, 90), 0.12, { type: "triangle", gain: 0.02, echo: 0.4 });
+  },
+  glass() {
+    noise(0.2, { gain: 0.1, freq: 4200, sweep: -1800, type: "highpass", echo: 0.3 });
+    for (let i = 0; i < 4; i++) tone(vary(2600, 900), 0.13, { type: "triangle", gain: 0.026, at: 0.02 + i * 0.03, echo: 0.4 });
+  },
+  // ---------- robots ----------
+  hitMetal() {
+    tone(vary(520, 90), 0.05, { type: "triangle", gain: 0.035, slide: -90 });
+    noise(0.03, { gain: 0.07, freq: 2300, type: "bandpass", q: 1.6 });
+  },
+  ricochet() {
+    tone(vary(1900, 400), 0.13, { type: "triangle", gain: 0.022, slide: 700, echo: 0.35 });
+    noise(0.02, { gain: 0.06, freq: 5000, type: "highpass" });
+  },
+  clang() {
+    tone(vary(410, 50), 0.28, { type: "triangle", gain: 0.05, slide: -20, echo: 0.35 });
+    tone(vary(1130, 90), 0.16, { type: "triangle", gain: 0.022, echo: 0.4 });
+    noise(0.05, { gain: 0.1, freq: 900, type: "bandpass", q: 2 });
+  },
+  /** Está por tirar: el mismo aviso en todos. */
+  charge() {
+    tone(740, 0.2, { type: "p12", gain: 0.02, slide: 560, filter: 4200 });
+  },
+  bolt() {
+    tone(vary(880, 60), 0.11, { type: "p25", gain: 0.032, slide: -560, filter: 3400 });
+    noise(0.04, { gain: 0.05, freq: 2600, type: "bandpass" });
+  },
+  fuse() {
+    for (let i = 0; i < 4; i++) tone(1240, 0.035, { type: "p50", gain: 0.03, at: i * 0.08, filter: 4000 });
+  },
+  robotDown(big: boolean) {
+    tone(vary(330, 40), big ? 0.9 : 0.24, { type: "p25", gain: 0.045, slide: -250, filter: 1900, vibrato: 0.05 });
+    noise(big ? 0.9 : 0.34, { gain: big ? 0.3 : 0.17, freq: 420, sweep: -300, type: "lowpass", brown: true, echo: 0.25 });
+    noise(0.1, { gain: 0.1, freq: 1700, type: "bandpass", q: 0.8 });
+  },
+  stomp(power: number) {
+    tone(62, 0.24, { type: "sine", gain: 0.2 * power, slide: -34 });
+    noise(0.22, { gain: 0.14 * power, freq: 190, sweep: -120, type: "lowpass", brown: true });
+  },
+  thump() {
+    tone(96, 0.2, { type: "sine", gain: 0.16, slide: -50 });
+    noise(0.14, { gain: 0.13, freq: 500, sweep: -300, type: "lowpass" });
+  },
+  // ---------- alrededor ----------
+  blast(near: boolean) {
+    noise(0.8, { gain: near ? 0.3 : 0.12, freq: 260, sweep: -200, type: "lowpass", brown: true, echo: 0.25 });
+    noise(0.14, { gain: near ? 0.13 : 0.03, freq: 1300, type: "bandpass", q: 0.7 });
+    if (near) tone(70, 0.35, { type: "sine", gain: 0.14, slide: -36 });
+  },
+  /** Bombas lejos, para que la guerra no se olvide. */
+  farBoom() {
+    noise(1.5, { gain: 0.07, freq: 130, sweep: -70, type: "lowpass", brown: true, attack: 0.06, echo: 0.5 });
+  },
+  ray() {
+    tone(1700, 0.4, { type: "sawtooth", gain: 0.05, slide: -1500, filter: 3800, echo: 0.3 });
+    noise(0.5, { gain: 0.2, freq: 900, sweep: -700, type: "bandpass", q: 0.6, echo: 0.3 });
+  },
+  wood() {
+    noise(0.04, { gain: 0.1, freq: vary(900, 200), type: "bandpass", q: 2 });
+  },
+  crate() {
+    for (let i = 0; i < 4; i++) noise(0.05, { gain: 0.1, freq: vary(1100, 400), type: "bandpass", q: 1.6, at: i * 0.03 });
+    noise(0.16, { gain: 0.14, freq: 420, type: "lowpass", brown: true });
+  },
+  pick() {
+    [0, 1, 3].forEach((i, k) => tone(chordTone(i, 5), 0.2, { type: k % 2 ? "p25" : "triangle", gain: k % 2 ? 0.028 : 0.05, at: k * 0.06, filter: 3600, echo: 0.4 }));
+  },
+  refuge() {
+    [0, 1, 2, 3].forEach((i) => tone(chordTone(i, 4), 0.34, { type: i % 2 ? "p25" : "triangle", gain: i % 2 ? 0.03 : 0.055, at: i * 0.08, filter: 3200, echo: 0.45 }));
+    noise(0.5, { gain: 0.05, freq: 700, sweep: 900, type: "bandpass", attack: 0.08 });
+  },
+  alarm() {
+    for (const at of [0, 0.34]) tone(460, 0.28, { type: "p50", gain: 0.04, slide: 210, at, filter: 1900, echo: 0.3 });
+  },
+  clear() {
+    [0, 2, 3].forEach((i, k) => tone(chordTone(i, 4), 0.3, { type: "p25", gain: 0.035, at: k * 0.09, filter: 3000, echo: 0.4 }));
+  },
+  lose() {
+    tone(294, 0.3, { type: "p50", gain: 0.05, slide: -130, filter: 1700 });
+    tone(196, 0.9, { type: "triangle", gain: 0.1, slide: -110, at: 0.16, echo: 0.45 });
+    noise(0.7, { gain: 0.12, freq: 380, sweep: -280, type: "lowpass", at: 0.05, brown: true });
+  },
+  win() {
+    [0, 1, 2, 3, 5].forEach((i, k) => tone(chordTone(i, 4), 0.5, { type: "p25", gain: 0.04, at: k * 0.12, filter: 3200, echo: 0.45 }));
+    [0, 1, 2].forEach((i) => tone(chordTone(i, 3), 1.6, { type: "triangle", gain: 0.06, at: 0.4, attack: 0.08, echo: 0.3 }));
+  },
+  ui() {
+    tone(660, 0.04, { type: "p50", gain: 0.025, filter: 3000 });
+  },
+  confirm() {
+    tone(523, 0.06, { type: "p50", gain: 0.03, filter: 3000 });
+    tone(784, 0.1, { type: "p50", gain: 0.03, at: 0.05, filter: 3000, echo: 0.2 });
+  },
+};
