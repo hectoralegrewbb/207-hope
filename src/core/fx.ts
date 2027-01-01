@@ -20,7 +20,6 @@ type Flash = Light & { life: number; max: number };
 export type Fx = {
   particles: Particle[];
   flashes: Flash[];
-  puff: (x: number, y: number, color: string, n: number, spread: number, up?: number) => void;
   burst: (x: number, y: number, color: string, n: number, speed: number, grav?: number) => void;
   flash: (x: number, y: number, r: number, life: number, tint: Tint, a?: number) => void;
   shake: (amount: number) => void;
@@ -51,22 +50,6 @@ export function createFx(): Fx {
     particles,
     flashes,
     settings,
-    puff(x, y, color, n, spread, up = 12) {
-      for (let i = 0; i < n; i++) {
-        particles.push({
-          x: x + (Math.random() - 0.5) * 4,
-          y,
-          vx: (Math.random() - 0.5) * spread,
-          vy: -Math.random() * up,
-          life: 0.25 + Math.random() * 0.25,
-          max: 0.5,
-          color,
-          grav: 30,
-          size: 1,
-        });
-      }
-      cap();
-    },
     burst(x, y, color, n, speed, grav = 120) {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;

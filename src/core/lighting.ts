@@ -9,12 +9,22 @@ export type Light = { x: number; y: number; r: number; a: number; tint: Tint };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const BAND_ALPHA = [250, 178, 96, 0];
-const TINTS: Tint[] = ["ember", "spark", "gold", "rose", "life"];
+const TINTS: Tint[] = ["ember", "spark", "gold", "rose", "life", "violet", "plain"];
 
 export type Lighting = {
   resize: (w: number, h: number) => void;
   render: (lights: Light[], camX: number, camY: number, ambient: number) => HTMLCanvasElement;
 };
+
+/** Cuánta luz llega a un punto, de 0 a 1, sin bandas ni tramado. Para lo que se dibuja entero y no puede quedar rayado. */
+export function levelAt(lights: Light[], x: number, y: number, ambient: number): number {
+  let dark = 1 - ambient;
+  for (const L of lights) {
+    const d2 = (L.x - x) ** 2 + (L.y - y) ** 2;
+    if (d2 < L.r * L.r) dark *= 1 - Math.min(1, L.a * (1 - d2 / (L.r * L.r)));
+  }
+  return 1 - dark;
+}
 
 /** La luz junta en una casilla, en dieciseisavos de banda: va de `DARKEST`, sin nada, a 45, con todo. */
 const DARKEST = -8;

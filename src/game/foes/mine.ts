@@ -8,10 +8,11 @@ import type { Spawn } from "@/levels/types";
 
 /** Mina con patas: corre, salta lo que se le cruza y explota. Es baja: de parado el tiro le pasa por arriba. */
 
-const RUN = 88;
-const FUSE = 0.34;
+const RUN = 86;
+/** Lo que tarda en explotar desde que se frena: alcanza para alejarse, saltar o rodar. */
+const FUSE = 0.52;
 const NEAR = 15;
-const BLAST = { radius: 30, power: 1 };
+const BLAST = { radius: 27, power: 1 };
 
 export function createMine(s: Spawn): Foe {
   const body = createBody(s.x, s.y, 13, 10);

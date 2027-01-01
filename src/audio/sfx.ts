@@ -20,6 +20,11 @@ export const sfx = {
     noise(0.2, { gain: 0.06, freq: 500, sweep: 700, type: "bandpass", q: 0.9 });
     noise(0.05, { gain: 0.05, freq: 300, type: "lowpass", brown: true, at: 0.1 });
   },
+  /** Un tiro le pasó rodando. */
+  dodge() {
+    noise(0.1, { gain: 0.05, freq: 2600, sweep: -1700, type: "bandpass", q: 1.4 });
+    tone(chordTone(4, 5), 0.1, { type: "triangle", gain: 0.03, echo: 0.4 });
+  },
   hurt() {
     tone(vary(220), 0.16, { type: "p25", gain: 0.06, slide: -110, filter: 1500 });
     noise(0.12, { gain: 0.14, freq: 700, sweep: -400, type: "lowpass" });
@@ -37,8 +42,21 @@ export const sfx = {
   },
   /** Danger Pitfer: la misma pólvora, con la energía cantando por encima. */
   rifle(mode: RifleMode) {
+    // las de a una van secas: salen muchas por segundo
+    if (mode === "burst") {
+      noise(0.045, { gain: 0.13, freq: vary(1500, 200), type: "bandpass", q: 0.7 });
+      noise(0.08, { gain: 0.1, freq: 260, type: "lowpass", brown: true });
+      return tone(vary(230, 30), 0.05, { type: "p50", gain: 0.045, slide: -130, filter: 1900 });
+    }
+    if (mode === "seek") {
+      noise(0.05, { gain: 0.07, freq: 2400, type: "bandpass", q: 1.2 });
+      return tone(vary(560, 60), 0.16, { type: "triangle", gain: 0.06, slide: 620, vibrato: 0.04, echo: 0.3 });
+    }
     noise(0.2, { gain: 0.16, freq: 380, sweep: -240, type: "lowpass", brown: true, echo: 0.25 });
-    if (mode === "pierce") {
+    if (mode === "blast") {
+      tone(128, 0.2, { type: "sine", gain: 0.16, slide: -66 });
+      noise(0.1, { gain: 0.1, freq: 900, sweep: -500, type: "bandpass", q: 0.8 });
+    } else if (mode === "pierce") {
       tone(1480, 0.16, { type: "p25", gain: 0.05, slide: -1180, filter: 5200, echo: 0.3 });
       noise(0.07, { gain: 0.12, freq: 3200, type: "bandpass", q: 0.8 });
     } else if (mode === "spread") {
@@ -57,9 +75,10 @@ export const sfx = {
     noise(0.02, { gain: 0.1, freq: 2400, type: "bandpass", q: 3 });
     tone(150, 0.07, { type: "p50", gain: 0.03, slide: -40, at: 0.04, filter: 700 });
   },
+  /** El rifle se adapta al núcleo que levantó: encastra y afina. */
   mode() {
-    noise(0.025, { gain: 0.09, freq: 1700, type: "bandpass", q: 3 });
-    tone(520, 0.05, { type: "p25", gain: 0.03, at: 0.04, filter: 3000 });
+    noise(0.03, { gain: 0.11, freq: 1700, type: "bandpass", q: 3 });
+    [0, 2, 4].forEach((i, k) => tone(chordTone(i, 5), 0.13, { type: "p25", gain: 0.028, at: 0.04 + k * 0.05, filter: 3800, echo: 0.3 }));
   },
   charged() {
     tone(chordTone(0, 5), 0.09, { type: "p25", gain: 0.022, filter: 3600 });
@@ -104,13 +123,13 @@ export const sfx = {
     tone(vary(1130, 90), 0.16, { type: "triangle", gain: 0.022, echo: 0.4 });
     noise(0.05, { gain: 0.1, freq: 900, type: "bandpass", q: 2 });
   },
-  /** Está por tirar: el mismo aviso en todos. */
+  /** Está por tirar: el mismo aviso en todos, y sube hasta que sale. */
   charge() {
-    tone(740, 0.2, { type: "p12", gain: 0.02, slide: 560, filter: 4200 });
+    tone(430, 0.56, { type: "p12", gain: 0.02, slide: 820, attack: 0.08, filter: 4200 });
   },
   bolt() {
-    tone(vary(880, 60), 0.11, { type: "p25", gain: 0.032, slide: -560, filter: 3400 });
-    noise(0.04, { gain: 0.05, freq: 2600, type: "bandpass" });
+    tone(vary(620, 40), 0.17, { type: "p25", gain: 0.034, slide: -330, filter: 2600, echo: 0.2 });
+    noise(0.04, { gain: 0.05, freq: 1900, type: "bandpass" });
   },
   fuse() {
     for (let i = 0; i < 4; i++) tone(1240, 0.035, { type: "p50", gain: 0.03, at: i * 0.08, filter: 4000 });

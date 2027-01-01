@@ -6,7 +6,8 @@ import type { Block, Decor, Ledge, LevelPlan, Spawn } from "@/levels/types";
  * Nivel 1: la avenida, el día que se la llevaron por delante. Gary llega solo, encuentra la cápsula junto al camión del
  * escuadrón y la lleva hasta la boca del subte.
  *
- * Medidas útiles: solo, Gary salta 40 de alto; con la cápsula, 27. Los pasos obligados tienen hasta 24.
+ * Medidas útiles: solo, Gary salta 56 de alto; con la cápsula, 42. Un toque corto de salto, 36 y 29. Los pasos obligados tienen
+ * hasta 24.
  */
 
 const W = 4360;
@@ -157,12 +158,12 @@ export const AVENUE: LevelPlan = {
   barrages: [{ from: 2830, to: 3440, every: 1.5 }],
   crates: [
     { x: 486, y: GROUND, holds: "medkit" }, { x: 502, y: GROUND }, { x: 494, y: GROUND - 16 },
-    { x: 1288, y: GROUND, holds: "spark" }, { x: 2034, y: GROUND, holds: "medkit" }, { x: 2050, y: GROUND, holds: "spark" }, { x: 3420, y: GROUND, holds: "medkit" }, { x: 3436, y: GROUND, holds: "spark" },
+    { x: 1288, y: GROUND, holds: "ammo" }, { x: 2034, y: GROUND, holds: "medkit" }, { x: 2050, y: GROUND, holds: "ammo" }, { x: 3420, y: GROUND, holds: "medkit" }, { x: 3436, y: GROUND, holds: "spark" },
   ],
-  pickups: [{ kind: "medkit", x: 2300, y: GROUND - 58 }, { kind: "spark", x: 2660, y: GROUND - 58 }],
+  pickups: [{ kind: "medkit", x: 2300, y: GROUND - 58 }, { kind: "spark", x: 2660, y: GROUND - 58 }, { kind: "ammo", x: 3683, y: GROUND - 34 }, { kind: "ammo", x: 3907, y: GROUND - 34 }],
   checkpoints: [{ x: 880, y: GROUND }, { x: 1464, y: GROUND }, { x: 2090, y: GROUND }, { x: 2800, y: GROUND }, { x: 3500, y: GROUND }],
   tips: [
-    { at: 20, text: "move" }, { at: 170, text: "jump" }, { at: 250, text: "shoot" }, { at: 500, text: "crouch" },
-    { at: 812, text: "carry" }, { at: 872, text: "drop" }, { at: 1180, text: "rifle" }, { at: 1700, text: "hauler" }, { at: 2330, text: "shield" }, { at: 2840, text: "barrage" }, { at: 3660, text: "boss" },
+    { at: 20, text: "move" }, { at: 150, text: "jump" }, { at: 235, text: "shoot" }, { at: 345, text: "dodge" }, { at: 520, text: "rifle" }, { at: 650, text: "core" },
+    { at: 812, text: "carry" }, { at: 872, text: "drop" }, { at: 965, text: "hands" }, { at: 1125, text: "mine" }, { at: 1700, text: "hauler" }, { at: 2330, text: "shield" }, { at: 2840, text: "barrage" }, { at: 3660, text: "boss" },
   ],
 };

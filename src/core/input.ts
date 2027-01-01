@@ -3,7 +3,7 @@
  * Táctil: la mitad izquierda es una palanca flotante; a la derecha van los botones.
  */
 
-export type Action = "left" | "right" | "up" | "down" | "jump" | "roll" | "pistol" | "rifle" | "mode" | "carry" | "pause" | "confirm" | "back";
+export type Action = "left" | "right" | "up" | "down" | "jump" | "roll" | "pistol" | "rifle" | "carry" | "pause" | "confirm" | "back";
 export type Zone = { action: Action; x: number; y: number; w: number; h: number };
 type Area = { x: number; y: number; w: number; h: number };
 
@@ -15,16 +15,15 @@ const KEYMAP: Record<string, Action[]> = {
   Space: ["jump", "confirm"], KeyZ: ["jump", "confirm"],
   KeyX: ["pistol"], KeyJ: ["pistol"],
   KeyC: ["rifle"], KeyK: ["rifle"],
-  KeyV: ["mode"], KeyL: ["mode"], KeyQ: ["mode"],
   KeyE: ["carry"], KeyF: ["carry"],
-  ShiftLeft: ["roll"], ShiftRight: ["roll"],
+  ShiftLeft: ["roll"], ShiftRight: ["roll"], KeyV: ["roll"], KeyL: ["roll"], KeyQ: ["roll"],
   Enter: ["confirm"],
   Escape: ["pause", "back"], KeyP: ["pause"],
 };
 
-/** Botones del joystick, con la numeración estándar: A salta, X pistola, B rueda, Y cápsula, gatillos y hombros para el rifle. */
+/** Botones del joystick, con la numeración estándar: A salta, X pistola, B y los de la izquierda ruedan, Y cápsula, los de la derecha para el rifle. */
 const PAD: [button: number, actions: Action[]][] = [
-  [0, ["jump", "confirm"]], [2, ["pistol"]], [1, ["roll", "back"]], [3, ["carry"]], [5, ["rifle"]], [7, ["rifle"]], [4, ["mode"]], [6, ["mode"]], [9, ["pause"]],
+  [0, ["jump", "confirm"]], [2, ["pistol"]], [1, ["roll", "back"]], [3, ["carry"]], [5, ["rifle"]], [7, ["rifle"]], [4, ["roll"]], [6, ["roll"]], [9, ["pause"]],
   [12, ["up"]], [13, ["down"]], [14, ["left"]], [15, ["right"]],
 ];
 const PAD_DEAD = 0.45;

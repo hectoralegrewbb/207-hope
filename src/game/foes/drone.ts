@@ -1,16 +1,16 @@
-import { clamp, dot, rand, type G } from "@/core/draw";
+import { ball, clamp, dot, rand, type G } from "@/core/draw";
 import { keptCanvas } from "@/core/keptCanvas";
 import { PAL } from "@/core/palette";
 import { droneArt, flashOf } from "@/art/robotArt";
 import { createBody } from "@/game/body";
-import { mayAim, onScreen, type Foe } from "@/game/foes/foe";
+import { onScreen, takeTurn, type Foe } from "@/game/foes/foe";
 import { targetOf } from "@/game/foes/target";
 import type { Spawn } from "@/levels/types";
 
 /** Vigía: se pone arriba tuyo, marca la línea y tira derecho para abajo. Se le da tirando para arriba o saltando. */
 
-const AIM = 0.55;
-const BOLT = 185;
+const AIM = 0.62;
+const ORB = 132;
 const HOVER = [56, 78];
 
 export function createDrone(s: Spawn): Foe {
@@ -19,7 +19,6 @@ export function createDrone(s: Spawn): Foe {
   const height = HOVER[0] + seed * (HOVER[1] - HOVER[0]);
   let cool = 0.8 + seed;
   let aiming = 0;
-  let shots = 0;
   /** Hacia qué lado se corre después de tirar. */
   let aside = seed > 0.5 ? 1 : -1;
   let t = seed * 9;
@@ -46,11 +45,12 @@ export function createDrone(s: Spawn): Foe {
         body.vx *= Math.exp(-9 * dt);
         body.vy *= Math.exp(-9 * dt);
         if (aiming <= 0) {
-          w.shots.bolt(body.x, body.y + 2, 0, BOLT);
+          w.shots.orb(body.x, body.y + 2, 0, ORB);
           w.effects.glint(body.x, body.y + 1, 0, 1, 6, "rose");
           w.audio.bolt();
-          if (--shots > 0) aiming = 0.16;
-          else { foe.busy = false; cool = 1.1 + rand(t) * 0.9; aside = body.x < w.view.x + 50 ? 1 : body.x > w.view.x + w.view.w - 50 ? -1 : -aside; }
+          foe.busy = false;
+          cool = 1.2 + rand(t) * 0.9;
+          aside = body.x < w.view.x + 50 ? 1 : body.x > w.view.x + w.view.w - 50 ? -1 : -aside;
         }
       } else {
         const to = { x: aim.x + (cool > 0.4 ? aside * (34 + seed * 26) : 0), y: aim.y - aim.h - height + Math.sin(t * 1.7) * 6 };
@@ -58,9 +58,8 @@ export function createDrone(s: Spawn): Foe {
         body.vy += clamp((to.y - body.y) * 5, -130, 130) * dt * 2.4;
         body.vx *= Math.exp(-2.4 * dt);
         body.vy *= Math.exp(-2.6 * dt);
-        if (cool <= 0 && Math.abs(aim.x - body.x) < 9 && body.y < aim.y - aim.h - 14 && onScreen(w, body.x) && mayAim(w)) {
+        if (cool <= 0 && Math.abs(aim.x - body.x) < 9 && body.y < aim.y - aim.h - 14 && onScreen(w, body.x) && takeTurn(w, foe)) {
           aiming = AIM;
-          shots = 2;
           foe.busy = true;
           w.audio.charge();
         }
@@ -78,6 +77,9 @@ export function createDrone(s: Spawn): Foe {
       if (aiming <= 0) return;
       const on = Math.floor(time * 18) % 2;
       for (let y = body.y + 4; y < body.y + 120; y += 6) dot(g, body.x - camX, y - camY + ((time * 40) % 6), on ? PAL.rose : PAL.roseDark, 1, 3);
+      const k = 1 - aiming / AIM;
+      ball(g, body.x - camX, body.y + 3 - camY, 0.8 + k * 2.8, on ? PAL.rose : PAL.roseDark);
+      ball(g, body.x - camX, body.y + 3 - camY, k * 1.8, k > 0.78 ? PAL.bone : PAL.rose);
     },
     picture: () => droneArt(0).right,
     lights: () => (foe.stun > 0 ? [] : [{ x: body.x, y: body.y - 5, r: aiming > 0 ? 40 : 28, a: 0.75, tint: "rose" }]),

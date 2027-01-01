@@ -1,3 +1,4 @@
+import type { Vec } from "@/core/clay";
 import type { G } from "@/core/draw";
 import type { Light } from "@/core/lighting";
 import type { Body } from "@/game/body";
@@ -22,6 +23,8 @@ export type Foe = {
   step: (w: World, dt: number) => void;
   /** Cuánto daño deja pasar. Si no está, todo. */
   soak?: (hit: Hit) => number;
+  /** Adónde va la bala guiada, si no es al medio del cuerpo. */
+  weakSpot?: () => Vec;
   onStun?: (w: World) => void;
   /** Lo que hace al caer, además de romperse. */
   onEnd?: (w: World) => void;
@@ -38,7 +41,18 @@ export type Foe = {
 
 export type FoeMaker = (s: Spawn) => Foe;
 
-/** Cuántos pueden estar apuntando a la vez. */
-const MAX_BUSY = 2;
-export const mayAim = (w: World) => w.foes.filter((f) => f.busy && !f.gone).length < MAX_BUSY;
+/** Cuántos pueden estar apuntando a la vez, y segundos entre uno y otro. */
+const TURN = { together: 2, gap: 0.55 };
+/**
+ * Se turnan para tirar: pocos a la vez, nunca dos en el mismo instante, y los de a pie, de un solo lado por vez. Así siempre
+ * hay para dónde esquivar. Si puede, se queda con el turno.
+ */
+export function takeTurn(w: World, me: Foe): boolean {
+  const busy = w.foes.filter((f) => f.busy && !f.gone && !f.boss);
+  if (busy.length >= TURN.together || w.t - w.lastAim < TURN.gap) return false;
+  const sideOf = (f: Foe) => Math.sign(f.body.x - w.gary.body.x);
+  if (me.kind !== "drone" && busy.some((f) => f.kind !== "drone" && sideOf(f) !== sideOf(me))) return false;
+  w.lastAim = w.t;
+  return true;
+}
 export const onScreen = (w: World, x: number, margin = 6) => x > w.view.x - margin && x < w.view.x + w.view.w + margin;

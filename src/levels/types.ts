@@ -27,7 +27,8 @@ export type Arena = { id: string; at: number; from: number; to: number; waves: {
 /** Las naves bombardean mientras Gary esté en este tramo. */
 export type Barrage = { from: number; to: number; every: number };
 
-export type PickupKind = "medkit" | "spark";
+/** Botiquín, celda para la cápsula y caja de balas. */
+export type PickupKind = "medkit" | "spark" | "ammo";
 export type Crate = { x: number; y: number; holds?: PickupKind };
 export type Pickup = { kind: PickupKind; x: number; y: number };
 /** Un consejo que se muestra al pasar; `text` es su nombre en texts.ts. */

@@ -11,6 +11,15 @@ export const dot = (g: G, x: number, y: number, c: string, w = 1, h = 1) => {
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 };
 
+/** Un círculo lleno, de a filas. */
+export function ball(g: G, x: number, y: number, r: number, c: string) {
+  const [cx, cy, size] = [Math.round(x), Math.round(y), Math.floor(r)];
+  for (let j = -size; j <= size; j++) {
+    const half = Math.round(Math.sqrt(r * r - j * j));
+    dot(g, cx - half, cy + j, c, half * 2 + 1, 1);
+  }
+}
+
 /** Azar que siempre da lo mismo para el mismo número: el arte no cambia de una partida a otra. */
 export const rand = (n: number) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;

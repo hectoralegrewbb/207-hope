@@ -1,33 +1,41 @@
-import { clamp } from "@/core/draw";
-import type { Rect } from "@/core/draw";
-import { PAL } from "@/core/palette";
-import { MAX_CHARGE } from "@/game/arsenal";
+import { clamp, type Rect } from "@/core/draw";
+import { NEON, PAL } from "@/core/palette";
+import { AMMO_BOX, CORE_AMMO, CORE_EVERY, CORE_OF, MAX_AMMO, RIFLE, ROUNDS_OF, type RifleMode } from "@/game/arsenal";
 import { createBody, moveBody, touches, type Body, type Land } from "@/game/body";
 import { MAX_LIGHT } from "@/game/capsule";
+import type { Foe } from "@/game/foes/foe";
 import { MAX_HEALTH } from "@/game/gary";
 import type { World } from "@/game/world";
-import type { LevelPlan, PickupKind } from "@/levels/types";
+import type { FoeKind, LevelPlan, PickupKind } from "@/levels/types";
 import { crateArt } from "@/art/itemArt";
 
-/** Cajas, botiquines, celdas y la energía que sueltan los robots al romperse. */
+/** Cajas, botiquines, celdas, y lo que sueltan los robots al romperse: balas y, a veces, su núcleo. */
 
 export type Crate = { rect: Rect; health: number; holds?: PickupKind; flash: number };
-export type Item = { kind: PickupKind; body: Body; age: number };
-/** Una chispa de energía: sale volando y busca a Gary. Le da carga al rifle. */
-export type Mote = { x: number; y: number; vx: number; vy: number; age: number };
+/** Un núcleo lleva la bala que pone en el rifle. Se agarra al tocarlo, así que también se puede esquivar. */
+export type Item = { kind: PickupKind; body: Body; age: number } | { kind: "core"; mode: RifleMode; body: Body; age: number };
+/** Una bala suelta: salta, rebota y, si Gary anda cerca, va hacia él. */
+export type Round = { body: Body; age: number; called: boolean; spin: number };
 
 export const CRATE = 16;
 const HEAL = 2;
-const CELL = { light: 35, charge: 6 };
-const MOTE = { wait: 0.35, reach: 150, charge: 1, life: 7 };
+const CELL_LIGHT = 35;
+/** Lo que dura un núcleo en el piso y cuándo empieza a titilar. */
+export const CORE_LIFE = { all: 14, blink: 10.5 };
+export const ROUND_LIFE = { all: 11, blink: 8.5 };
+const MAX_CORES = 3;
+const MAX_ROUNDS = 60;
+/** Cuánto espera una bala antes de ir, y desde qué distancia va. */
+const CALL = { after: 0.42, reach: 78 };
 
 export type Items = {
   crates: Crate[];
   list: Item[];
-  motes: Mote[];
+  rounds: Round[];
   /** Golpea la caja que esté en ese punto. Devuelve si había una. */
   strike: (w: World, x: number, y: number, r: number, damage: number) => boolean;
-  scatter: (x: number, y: number, n: number) => void;
+  /** Lo que deja un robot al caer. */
+  spill: (f: Foe) => void;
   step: (w: World, dt: number) => void;
 };
 
@@ -35,7 +43,8 @@ export function createItems(plan: LevelPlan, land: Land): Items {
   const crates: Crate[] = plan.crates.map((c) => ({ rect: { x: c.x - CRATE / 2, y: c.y - CRATE, w: CRATE, h: CRATE }, health: 3, holds: c.holds, flash: 0 }));
   land.blocks.push(...crates.map((c) => c.rect));
   const list: Item[] = plan.pickups.map((p) => ({ kind: p.kind, body: createBody(p.x, p.y, 10, 9), age: 0 }));
-  const motes: Mote[] = [];
+  const rounds: Round[] = [];
+  const broken = new Map<FoeKind, number>();
 
   function smash(w: World, c: Crate) {
     crates.splice(crates.indexOf(c), 1);
@@ -57,8 +66,88 @@ export function createItems(plan: LevelPlan, land: Land): Items {
     }
   }
 
+  /** Devuelve si lo usó. Lo que no hace falta queda en el piso. */
+  function take(w: World, it: Item): boolean {
+    const { gary, capsule } = w;
+    if (it.kind === "core") {
+      const same = gary.mode === it.mode;
+      gary.ammo = Math.min(MAX_AMMO, gary.ammo + (same ? CORE_AMMO.same : CORE_AMMO.fresh));
+      gary.mode = it.mode;
+      w.gained = { mode: it.mode, age: 0 };
+      w.audio.mode();
+      return true;
+    }
+    if (it.kind === "medkit") {
+      if (gary.health >= MAX_HEALTH) return false;
+      gary.health = Math.min(MAX_HEALTH, gary.health + HEAL);
+    } else if (it.kind === "spark") {
+      if (capsule.light >= MAX_LIGHT) return false;
+      capsule.light = Math.min(MAX_LIGHT, capsule.light + CELL_LIGHT);
+    } else {
+      if (gary.ammo >= MAX_AMMO) return false;
+      gary.ammo = Math.min(MAX_AMMO, gary.ammo + AMMO_BOX);
+    }
+    w.audio.pick();
+    return true;
+  }
+  const LOOSE: Record<PickupKind, string> = { medkit: PAL.bone, ammo: PAL.gold, spark: PAL.emberLight };
+  const inkOf = (it: Item) => (it.kind === "core" ? NEON[RIFLE[it.mode].tint][2] : LOOSE[it.kind]);
+
+  function stepList(w: World, dt: number) {
+    const { gary } = w;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      const { body } = it;
+      it.age += dt;
+      body.vy = Math.min(320, body.vy + 800 * dt);
+      if (body.grounded) body.vx *= Math.exp(-7 * dt);
+      moveBody(body, land, dt);
+      if (it.kind === "core" && it.age > CORE_LIFE.all) { list.splice(i, 1); continue; }
+      if (gary.down >= 0 || it.age < 0.3 || !touches(gary.body, body.x, body.y - 5, 7) || !take(w, it)) continue;
+      list.splice(i, 1);
+      w.effects.fx.burst(body.x, body.y - 6, inkOf(it), it.kind === "core" ? 16 : 10, 80, 10);
+      w.effects.fx.flash(body.x, body.y - 6, it.kind === "core" ? 90 : 50, 0.35, it.kind === "core" ? RIFLE[it.mode].tint : "ember");
+    }
+  }
+
+  function stepRounds(w: World, dt: number) {
+    const { gary } = w;
+    const full = gary.ammo >= MAX_AMMO || gary.down >= 0;
+    for (let i = rounds.length - 1; i >= 0; i--) {
+      const q = rounds[i];
+      const { body } = q;
+      q.age += dt;
+      const [dx, dy] = [gary.body.x - body.x, gary.body.y - 11 - body.y];
+      const d = Math.hypot(dx, dy) || 1;
+      q.called = !full && q.age > CALL.after && (q.called || d < CALL.reach);
+      if (q.called) {
+        const pull = clamp(700 + q.age * 500, 700, 2200);
+        body.vx = (body.vx + (dx / d) * pull * dt) * Math.exp(-4 * dt);
+        body.vy = (body.vy + (dy / d) * pull * dt) * Math.exp(-4 * dt);
+        body.x += body.vx * dt;
+        body.y += body.vy * dt;
+        q.spin += dt * 20;
+        if (d < 10) {
+          gary.ammo = Math.min(MAX_AMMO, gary.ammo + 1);
+          w.audio.mote();
+          rounds.splice(i, 1);
+        }
+        continue;
+      }
+      const fall = body.vy;
+      body.vy = Math.min(320, body.vy + 760 * dt);
+      moveBody(body, land, dt);
+      if (body.grounded) {
+        // rebota un poco y se queda
+        if (fall > 70) { body.vy = -fall * 0.38; body.grounded = false; }
+        body.vx *= fall > 70 ? 0.6 : Math.exp(-12 * dt);
+      } else q.spin += dt * 16;
+      if (q.age > ROUND_LIFE.all) rounds.splice(i, 1);
+    }
+  }
+
   return {
-    crates, list, motes,
+    crates, list, rounds,
     strike(w, x, y, r, damage) {
       const c = crates.find(({ rect }) => x + r > rect.x && x - r < rect.x + rect.w && y + r > rect.y && y - r < rect.y + rect.h);
       if (!c) return false;
@@ -68,55 +157,29 @@ export function createItems(plan: LevelPlan, land: Land): Items {
       if (c.health <= 0) smash(w, c);
       return true;
     },
-    scatter(x, y, n) {
-      for (let i = 0; i < n; i++) motes.push({ x, y, vx: (Math.random() - 0.5) * 130, vy: -40 - Math.random() * 90, age: 0 });
+    spill({ kind, body: at }) {
+      const y = at.y - at.h / 2;
+      for (let i = 0; i < (ROUNDS_OF[kind] ?? 0); i++) {
+        const body = createBody(at.x, y, 3, 3);
+        Object.assign(body, { vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 110, drop: 0 });
+        rounds.push({ body, age: 0, called: false, spin: Math.random() * 4 });
+      }
+      if (rounds.length > MAX_ROUNDS) rounds.splice(0, rounds.length - MAX_ROUNDS);
+      const mode = CORE_OF[kind];
+      const n = broken.get(kind) ?? 0;
+      broken.set(kind, n + 1);
+      if (!mode || n % CORE_EVERY) return;
+      const body = createBody(at.x, y + 5, 9, 10);
+      Object.assign(body, { vx: (Math.random() - 0.5) * 60, vy: -170 });
+      list.push({ kind: "core", mode, body, age: 0 });
+      const cores = list.filter((it) => it.kind === "core");
+      if (cores.length > MAX_CORES) list.splice(list.indexOf(cores[0]), 1);
     },
     step(w, dt) {
-      settle(dt);
-      const { gary, capsule } = w;
       for (const c of crates) c.flash = Math.max(0, c.flash - dt);
-      for (let i = list.length - 1; i >= 0; i--) {
-        const it = list[i];
-        it.age += dt;
-        it.body.vy = Math.min(320, it.body.vy + 800 * dt);
-        moveBody(it.body, land, dt);
-        if (gary.down >= 0 || it.age < 0.25 || !touches(gary.body, it.body.x, it.body.y - 4, 7)) continue;
-        // no se gasta si no hace falta
-        if (it.kind === "medkit" && gary.health >= MAX_HEALTH) continue;
-        if (it.kind === "spark" && capsule.light >= MAX_LIGHT && gary.charge >= MAX_CHARGE) continue;
-        if (it.kind === "medkit") gary.health = Math.min(MAX_HEALTH, gary.health + HEAL);
-        else {
-          capsule.light = Math.min(MAX_LIGHT, capsule.light + CELL.light);
-          gary.charge = Math.min(MAX_CHARGE, gary.charge + CELL.charge);
-        }
-        list.splice(i, 1);
-        w.audio.pick();
-        w.effects.fx.burst(it.body.x, it.body.y - 5, it.kind === "medkit" ? PAL.bone : PAL.emberLight, 10, 70, 20);
-        w.effects.fx.flash(it.body.x, it.body.y - 5, 50, 0.3, "ember");
-      }
-      for (let i = motes.length - 1; i >= 0; i--) {
-        const m = motes[i];
-        m.age += dt;
-        const [dx, dy] = [gary.body.x - m.x, gary.body.y - 12 - m.y];
-        const d = Math.hypot(dx, dy) || 1;
-        if (m.age > MOTE.wait && d < MOTE.reach) {
-          const pull = clamp(m.age * 900, 300, 1400);
-          m.vx += (dx / d) * pull * dt;
-          m.vy += (dy / d) * pull * dt;
-          m.vx *= Math.exp(-3.4 * dt);
-          m.vy *= Math.exp(-3.4 * dt);
-        } else {
-          m.vx *= Math.exp(-2.6 * dt);
-          m.vy = m.vy * Math.exp(-2.6 * dt) + Math.sin(m.age * 4 + i) * 14 * dt;
-        }
-        m.x += m.vx * dt;
-        m.y += m.vy * dt;
-        if (d < 9 && m.age > MOTE.wait) {
-          gary.charge = Math.min(MAX_CHARGE, gary.charge + MOTE.charge);
-          motes.splice(i, 1);
-          w.audio.mote();
-        } else if (m.age > MOTE.life) motes.splice(i, 1);
-      }
+      settle(dt);
+      stepList(w, dt);
+      stepRounds(w, dt);
     },
   };
 }

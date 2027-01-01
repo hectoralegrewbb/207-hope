@@ -16,7 +16,9 @@ import { loadSave, storeSave } from "@/game/save";
 import { ENDING, LOSSES, WORDS } from "@/game/texts";
 import { drawPad, layPad } from "@/game/touchPad";
 import { foeInLine } from "@/game/aimHelp";
-import { createWorld, type Command, type World } from "@/game/world";
+import type { Kit } from "@/game/arsenal";
+import { NOTHING, createWorld, type Command, type World } from "@/game/world";
+import { warmBooms } from "@/art/boom";
 import { AVENUE } from "@/levels/avenue";
 
 /** Une todo: en qué pantalla se está, el paso del tiempo y qué se dibuja. Las reglas del juego están en world.ts. */
@@ -75,8 +77,8 @@ export function startGame(root: HTMLElement) {
     sel = 0;
   }
 
-  function play(refuge: number) {
-    world = createWorld(PLAN, audio, refuge);
+  function play(refuge: number, kit?: Kit) {
+    world = createWorld(PLAN, audio, refuge, kit);
     camera = createCamera();
     sinceFoe = 99;
     dark = 1;
@@ -100,7 +102,7 @@ export function startGame(root: HTMLElement) {
       ...(save.refuge >= 0 ? [{ label: m.resume, run: () => play(save.refuge) }, { label: m.restart, run: () => { save.refuge = -1; storeSave(save); play(-1); } }] : [{ label: m.play, run: () => play(-1) }]),
       options,
     ];
-    if (mode === "pause") return [{ label: m.keepOn, run: () => go("play") }, { label: m.retry, run: () => play(world.refuge) }, options, { label: m.quit, run: toTitle }];
+    if (mode === "pause") return [{ label: m.keepOn, run: () => go("play") }, { label: m.retry, run: () => play(world.refuge, world.kit) }, options, { label: m.quit, run: toTitle }];
     if (mode === "options") return [toggle(WORDS.options.music, "music"), toggle(WORDS.options.sfx, "sfx"), toggle(WORDS.options.shake, "shake"), toggle(WORDS.options.haptics, "haptics"), ...(isTouch() ? [toggle(WORDS.options.auto, "auto")] : []), { label: m.back, run: () => go(before) }];
     if (mode === "end") return [{ label: m.again, run: () => play(-1) }, { label: m.quit, run: toTitle }];
     return [];
@@ -129,9 +131,8 @@ export function startGame(root: HTMLElement) {
     const held = (a: Action) => input.held(a);
     return {
       x: ((held("right") ? 1 : 0) - (held("left") ? 1 : 0)) as -1 | 0 | 1, up: held("up"), down: held("down"), jump: held("jump"), jumpPressed: input.pressed("jump"),
-      // con el dedo no hay botón para rodar: es abajo y salto
-      rollPressed: input.pressed("roll") || (isTouch() && held("down") && input.pressed("jump")),
-      pistol: held("pistol") || (save.auto && isTouch() && foeInLine(world)), rifle: held("rifle"), riflePressed: input.pressed("rifle"), carryPressed: input.pressed("carry"), modePressed: input.pressed("mode"),
+      rollPressed: input.pressed("roll"),
+      pistol: held("pistol") || (save.auto && isTouch() && foeInLine(world)), rifle: held("rifle"), riflePressed: input.pressed("rifle"), carryPressed: input.pressed("carry"),
     };
   }
 
@@ -145,7 +146,7 @@ export function startGame(root: HTMLElement) {
       save.refuge = world.refuge;
       storeSave(save);
     }
-    if (world.lost && world.lost.age > RETRY_AFTER) play(world.refuge);
+    if (world.lost && world.lost.age > RETRY_AFTER) play(world.refuge, world.kit);
     if (world.won > END_AFTER) {
       save.refuge = -1;
       storeSave(save);
@@ -173,7 +174,7 @@ export function startGame(root: HTMLElement) {
     t += dt;
     dark = chase(dark, mode === "load" ? 1 : world.lost && world.lost.age > RETRY_AFTER - 0.5 ? 1 : world.won > END_AFTER - 0.7 ? 1 : mode === "end" ? 0.72 : 0, mode === "play" ? 6 : 3, dt);
     if (mode === "load") {
-      loaded = stage.scenery.warm();
+      loaded = (stage.scenery.warm() + warmBooms(9)) / 2;
       if (loaded < 1) return;
       const asked = Number(query.get("refugio") ?? NaN);
       if (Number.isNaN(asked)) go("title");
@@ -183,7 +184,7 @@ export function startGame(root: HTMLElement) {
     if (mode === "play") stepPlay(dt);
     else {
       stepMenu();
-      if (mode === "title" || (mode === "options" && before === "title")) still.step({ x: 0, up: false, down: false, jump: false, jumpPressed: false, rollPressed: false, pistol: false, rifle: false, riflePressed: false, carryPressed: false, modePressed: false }, dt);
+      if (mode === "title" || (mode === "options" && before === "title")) still.step(NOTHING, dt);
     }
     stepSound(dt);
   }

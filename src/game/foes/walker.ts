@@ -5,22 +5,27 @@ import { flashOf } from "@/art/robotArt";
 import { TORSO_ANCHOR, WALKER, drawWalkerGun, drawWalkerLeg, walkerTorso, type Spot } from "@/art/walkerArt";
 import { createBody } from "@/game/body";
 import type { Foe } from "@/game/foes/foe";
-import { targetOf } from "@/game/foes/target";
+import { exposed } from "@/game/capsule";
 import type { World } from "@/game/world";
 import type { Spawn } from "@/levels/types";
 
 /**
  * La máquina de guerra. El casco casi no siente la pistola: hay que pegarle al ojo, que se abre para atacar. El pulso se lo
- * abre a la fuerza y el perforante entra siempre. Va atrás de la cápsula y no le importa lo que pise.
+ * abre a la fuerza y el perforante entra siempre. Persigue a Gary y, cada tanto, va por la cápsula: no le importa lo que pise.
  */
 
-const HEALTH = 92;
+const HEALTH = 72;
+/** Una de cada tantas marchas va hacia la cápsula, si quedó en el piso. */
+const HUNT_EVERY = 4;
 /** Altura del centro del torso. */
 const TALL = 45;
 const STEP = { long: 27, time: 0.46, up: 9 };
 /** El pisotón: sube despacio, para que se vea venir, y cae de golpe. */
 const SLAM = { up: 26, rise: 0.78, hold: 0.16, drop: 0.1 };
 const EYE_RADIUS = 10;
+/** Los tiros derechos: cuántos (y cuántos enojada), cada cuánto y a qué velocidad. Y la onda del pisotón. */
+const GUN = { shots: 2, angry: 3, every: 0.17, speed: 146, up: 18 };
+const WAVE = 122;
 /** Qué parte del daño entra según dónde pega. */
 const ARMOR = { shut: 0.1, open: 0.3, pierceShut: 0.5 };
 
@@ -40,6 +45,8 @@ export function createWalker(s: Spawn): Foe {
   let move: Move = "enter";
   let clock = 0;
   let turn = 0;
+  let marches = 0;
+  let hunting = false;
   let steps = 0;
   let lid = 0;
   let dip = 0;
@@ -50,7 +57,7 @@ export function createWalker(s: Spawn): Foe {
 
   const centre = (): Spot => ({ x: body.x, y: ground - TALL + dip });
   const eye = (): Spot => ({ x: body.x + dir * WALKER.eye.x, y: centre().y + WALKER.eye.y });
-  const muzzle = (): Spot => ({ x: body.x + dir * 34, y: ground - 17 });
+  const muzzle = (): Spot => ({ x: body.x + dir * 34, y: ground - GUN.up });
   const open = () => lid > 0.5;
 
   function begin(next: Move) {
@@ -58,6 +65,7 @@ export function createWalker(s: Spawn): Foe {
     clock = 0;
     fired = 0;
     steps = next === "march" ? 2 : next === "enter" ? 5 : 0;
+    if (next === "march") hunting = ++marches % HUNT_EVERY === 0;
     gun = { side: next === "mortar" ? "up" : "side", hot: false };
   }
   const following = () => {
@@ -73,11 +81,12 @@ export function createWalker(s: Spawn): Foe {
     f.y = ground;
     w.audio.stomp(hard ? 1 : 0.7);
     w.effects.fx.shake(hard ? 0.75 : 0.34);
-    for (const side of [-8, 8]) w.effects.fx.puff(f.x + side, ground - 1, PAL.ash, 5, 60, 30);
-    w.crush(f.x, ground, hard ? 15 : 10);
+    for (const side of [-1, 1]) w.effects.dust(f.x + side * 8, ground, side, hard ? 9 : 4);
+    w.crush(f.x, ground, hard ? 15 : 10, hard);
     if (!hard) return;
     // la onda corre por el piso hacia los dos lados: se salta
-    for (const d of [-1, 1]) w.shots.bolt(f.x + d * 12, ground - 5, d * 138, 0);
+    w.effects.sparks(f.x, ground - 3, 0, 14, PAL.rose, 190);
+    for (const d of [-1, 1]) w.shots.orb(f.x + d * 12, ground - 5, d * WAVE, 0);
   }
 
   function stepFeet(w: World, dt: number, eager: number) {
@@ -116,7 +125,7 @@ export function createWalker(s: Spawn): Foe {
       dip += ((moving || slam ? -2 : 1.5 + Math.sin(t * 2)) - dip) * (1 - Math.exp(-8 * dt));
       body.y = ground - 29 + dip;
       if (foe.stun > 0) { lid = goTo(lid, 1, dt * 6); gun.hot = false; return; }
-      const aim = targetOf(w, body);
+      const aim = hunting && move === "march" && exposed(w.capsule) ? w.capsule.body : w.gary.body;
 
       if (move === "enter" || move === "march") {
         lid = goTo(lid, 0, dt * 5);
@@ -132,10 +141,10 @@ export function createWalker(s: Spawn): Foe {
         lid = goTo(lid, 1, dt * 7);
         if (clock < 0.1 && Math.abs(aim.x - body.x) > 12) dir = aim.x > body.x ? 1 : -1;
         gun.hot = clock < 0.75 * eager && Math.floor(t * 18) % 2 === 0;
-        if (clock > 0.75 * eager + fired * 0.2 && fired < 4) {
+        if (clock > 0.75 * eager + fired * GUN.every && fired < (foe.health < HEALTH / 2 ? GUN.angry : GUN.shots)) {
           fired++;
           const m = muzzle();
-          w.shots.bolt(m.x, m.y, dir * 190, 0);
+          w.shots.orb(m.x, m.y, dir * GUN.speed, 0);
           w.effects.glint(m.x, m.y, dir, 0, 12, "rose");
           w.effects.fx.shake(0.2);
           w.audio.bolt();
@@ -155,11 +164,11 @@ export function createWalker(s: Spawn): Foe {
         if (clock > 0.7 + fired * 0.24 && fired < 4) {
           // uno a la cápsula y los demás a Gary: donde está, donde va a estar y a un costado
           const { body: g } = w.gary;
-          const spot = [g.x, aim.x, g.x + g.vx * 0.9, g.x + (rand(t) > 0.5 ? 46 : -46)][fired++];
+          const spot = [g.x, exposed(w.capsule) ? w.capsule.body.x : g.x, g.x + g.vx * 0.9, g.x + (rand(t) > 0.5 ? 46 : -46)][fired++];
           w.barrage.flak(clamp(spot, w.bounds.from + 8, w.bounds.to - 8), ground - 14);
           const from = { x: body.x + dir * 22, y: centre().y - 22 };
           w.effects.glint(from.x, from.y, 0, -1, 13, "rose");
-          w.effects.fx.puff(from.x, from.y, PAL.ash, 6, 40, 40);
+          w.effects.dust(from.x, from.y, 0, 6);
           w.audio.thump();
         }
         if (clock > 2.9 * eager) following();
@@ -179,6 +188,7 @@ export function createWalker(s: Spawn): Foe {
         if (clock > 1.7 * eager) following();
       }
     },
+    weakSpot: eye,
     soak(hit) {
       const e = eye();
       const onEye = Math.hypot(hit.x - e.x, hit.y - e.y) < EYE_RADIUS + (hit.kind === "pierce" ? 4 : 0);
@@ -203,7 +213,7 @@ export function createWalker(s: Spawn): Foe {
       g.drawImage(foe.flash > 0 ? flashOf(img, keptCanvas) : img, Math.round(torso.x) - (dir > 0 ? TORSO_ANCHOR.x : art.w - 1 - TORSO_ANCHOR.x) + shake, Math.round(torso.y) - TORSO_ANCHOR.y);
       drawWalkerLeg(g, hip(WALKER.hip.near), at(feet[0]), dir, true);
       const shoulder = { x: torso.x + dir * WALKER.shoulder.x, y: torso.y + WALKER.shoulder.y };
-      const kick = move === "shoot" && fired > 0 && clock - 0.75 - (fired - 1) * 0.2 < 0.06 ? 3 : 0;
+      const kick = move === "shoot" && fired > 0 && clock - 0.75 - (fired - 1) * GUN.every < 0.06 ? 3 : 0;
       const hand = gun.side === "side" ? at({ x: body.x + dir * (21 - kick), y: ground - 17 }) : at({ x: body.x + dir * 22, y: c.y - 8 });
       drawWalkerGun(g, shoulder, hand, gun.side, dir, gun.hot);
     },

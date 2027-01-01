@@ -3,11 +3,12 @@ import { drawText, drawTextCentered, textWidth } from "@/core/font";
 import { drawHint } from "@/core/menu";
 import { NEON, PAL } from "@/core/palette";
 import { bake, outlined, type Sprite } from "@/core/pixelArt";
-import { MAX_CHARGE, RIFLE } from "@/game/arsenal";
+import { signArt } from "@/art/itemArt";
+import { MAX_AMMO, RIFLE } from "@/game/arsenal";
 import { powerOf } from "@/game/capsule";
 import { MAX_HEALTH } from "@/game/gary";
-import { BOSSES, CARD, NOTICES, TIPS, WORDS } from "@/game/texts";
-import type { World } from "@/game/world";
+import { BOSSES, CARD, NOTICES, ROUNDS, TIPS, WORDS } from "@/game/texts";
+import { GAINED_TIME, type World } from "@/game/world";
 
 /** Lo que se lee mientras se juega: cómo está Gary, cómo está la cápsula, qué hay en la mano y los avisos. */
 
@@ -21,6 +22,32 @@ const TIP_IN = 0.25;
 /** Lo que dura el cartel del principio. */
 const CARD_TIME = 3;
 const fadeOf = (age: number, last: number) => Math.min(1, age / TIP_IN, Math.max(0, (last - age) / 0.5));
+
+/** A la derecha, las armas: la pistola, el rifle, qué bala tiene puesta y cuántas quedan. `right`: dónde termina todo. */
+function drawArms(g: G, right: number, { gary, gained }: World, t: number) {
+  const gun = RIFLE[gary.mode];
+  const [, base, light, white] = NEON[gun.tint];
+  const held = gary.weapon === "rifle";
+  const empty = gary.ammo < gun.cost;
+  const put = (text: string, x: number, y: number, c: string, size = 1) => drawText(g, text, x - textWidth(text, size), y, c, size, PAL.void);
+  put(`${WORDS.weapons.pistol} ∞`, right, 5, held ? PAL.ash : PAL.bone);
+  put(WORDS.weapons.rifle, right, 13, empty ? PAL.ashDark : held ? PAL.bone : PAL.ash);
+  // las que quedan, en grande: en rosa si no alcanza para un tiro
+  const count = String(Math.floor(gary.ammo));
+  put(count, right, 22, empty ? (Math.floor(t * 6) % 2 ? PAL.rose : PAL.roseDark) : gary.ammo >= MAX_AMMO ? PAL.line : PAL.bone, 2);
+  // recién cambiada, parpadea
+  const fresh = gained && gained.age < 0.5 && Math.floor(t * 16) % 2 === 0;
+  const name = ROUNDS[gary.mode].name;
+  const edge = right - textWidth("100", 2) - 5;
+  put(name, edge, 25, fresh ? white : empty ? base : light);
+  g.drawImage(signArt(gary.mode, fresh ? white : light), edge - textWidth(name) - 8, 25);
+  const bar = 62;
+  dot(g, right - bar - 1, 35, PAL.void, bar + 2, 4);
+  dot(g, right - bar, 36, PAL.stoneDark, bar, 2);
+  const full = Math.round((gary.ammo / MAX_AMMO) * bar);
+  dot(g, right - full, 36, empty ? PAL.roseDark : base, full, 2);
+  dot(g, right - full, 36, empty ? PAL.roseDark : light, full, 1);
+}
 
 /** Dibuja el tablero y devuelve dónde quedó el botón de pausa. */
 export function drawHud(g: G, w: number, h: number, world: World, touch: boolean, t: number): Rect {
@@ -48,26 +75,7 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
     dot(g, 18, 19, power < 0.35 ? color : PAL.emberLight, (bar - 2) * power, 1);
   }
 
-  // a la derecha, las armas
-  const gun = RIFLE[gary.mode];
-  const neon = NEON[gun.tint];
-  const right = w - 22;
-  const held = gary.weapon === "rifle";
-  const first = `${WORDS.weapons.pistol} ∞`;
-  drawText(g, first, right - textWidth(first), 5, held ? PAL.ashDark : PAL.bone, 1, PAL.void);
-  const empty = gary.charge < gun.cost;
-  const name = WORDS.weapons.rifle;
-  drawText(g, name, right - textWidth(name), 13, empty ? PAL.ashDark : held ? PAL.bone : PAL.ash, 1, PAL.void);
-  const seg = 4;
-  const left = right - MAX_CHARGE * seg;
-  dot(g, left - 1, 20, PAL.void, MAX_CHARGE * seg + 1, 6);
-  for (let i = 0; i < MAX_CHARGE; i++) {
-    const k = gary.charge - i;
-    dot(g, left + i * seg, 21, k >= 1 ? neon[2] : k > 0 ? neon[1] : PAL.stoneDark, seg - 1, 4);
-    if (k >= 1) dot(g, left + i * seg, 21, neon[3], seg - 1, 1);
-  }
-  const mode = WORDS.weapons[gary.mode];
-  drawText(g, mode, right - textWidth(mode), 29, neon[empty ? 1 : 2], 1, PAL.void);
+  drawArms(g, w - 22, world, t);
   const pause = { x: w - 18, y: 2, w: 18, h: 18 };
   dot(g, w - 13, 6, PAL.void, 9, 10);
   for (const k of [0, 4]) dot(g, w - 12 + k, 7, PAL.bone, 3, 8);
@@ -84,7 +92,7 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
     dot(g, x + 1, y + 1, boss.flash > 0 ? PAL.bone : PAL.rose, (bw - 2) * Math.max(0, boss.health / boss.boss.full), 4);
   }
 
-  const { notice, tip } = world;
+  const { notice, tip, gained } = world;
   if (world.refuge < 0 && world.t < CARD_TIME) {
     const a = fadeOf(world.t - 0.4, CARD_TIME - 0.4);
     if (a >= 1 || (a > 0 && Math.floor(a * 16) % 2)) {
@@ -99,7 +107,17 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
     if (w >= 300) drawHint(g, (64 + w - 78) / 2, touch && boss ? 20 : 4, w - 138, text, a);
     else drawHint(g, w / 2, 42, w, text, a);
   }
-  if (notice && !world.lost) {
+  // al levantar un núcleo: qué bala quedó puesta
+  if (gained && !world.lost && !(notice && notice.age < 1.2)) {
+    const ink = NEON[RIFLE[gained.mode].tint];
+    const a = fadeOf(gained.age, GAINED_TIME);
+    const { name, does } = ROUNDS[gained.mode];
+    const y = Math.round(h * 0.3);
+    if (a >= 1 || Math.floor(a * 16) % 2) {
+      drawTextCentered(g, name, w / 2, y, gained.age < 0.16 ? ink[3] : ink[2], 2, PAL.void);
+      drawTextCentered(g, does, w / 2, y + 15, PAL.bone, 1, PAL.void);
+    }
+  } else if (notice && !world.lost) {
     const a = fadeOf(notice.age, 2.1);
     const alert = notice.id === "ambush" || notice.id === "bossIn" || notice.id === "stolen";
     if (a >= 1 || Math.floor(a * 16) % 2) {

@@ -1,25 +1,25 @@
-import { dot, goTo, rand, type G } from "@/core/draw";
+import { ball, dot, goTo, rand, type G } from "@/core/draw";
 import { PAL } from "@/core/palette";
 import { CANNON_STEPS, GUARD_ANCHOR, cannonArt, flashOf, guardBody, plateArt } from "@/art/robotArt";
 import { keptCanvas } from "@/core/keptCanvas";
 import { createBody, midY, moveBody } from "@/game/body";
-import { mayAim, onScreen, type Foe, type Hit } from "@/game/foes/foe";
+import { onScreen, takeTurn, type Foe, type Hit } from "@/game/foes/foe";
 import { targetOf } from "@/game/foes/target";
 import type { World } from "@/game/world";
 import type { Spawn } from "@/levels/types";
 
 /**
- * Guardia: camina hasta tenerte a tiro, avisa con el caño en rosa y dispara derecho, o para arriba si te tiene encima.
- * Escudero: el mismo, más lento y atrás de una placa. De frente solo la pasa el tiro perforante; la baja para disparar.
+ * Guardia: camina hasta tenerte a tiro, junta una bola rosa en la punta del caño y la larga derecho, o para arriba si te tiene
+ * encima. Escudero: el mismo, más lento y atrás de una placa; larga dos seguidas. La baja para disparar.
  */
 
-type Style = { health: number; walk: number; aim: number; burst: number; rest: [number, number]; near: number; far: number; plate: boolean };
-const GUARD: Style = { health: 5, walk: 46, aim: 0.44, burst: 2, rest: [1, 1.7], near: 58, far: 150, plate: false };
-const SHIELD: Style = { health: 7, walk: 27, aim: 0.58, burst: 3, rest: [1.5, 2.2], near: 44, far: 140, plate: true };
-const BOLT_SPEED = 158;
-const BETWEEN = 0.15;
-/** Altura del caño sobre el piso. Agachado, el tiro pasa por arriba. */
-const GUN_UP = 16;
+/** `aim`: cuánto avisa. `between`: segundos entre tiro y tiro; van juntos, para que un salto alcance para los dos. */
+type Style = { health: number; walk: number; aim: number; burst: number; between: number; speed: number; rest: [number, number]; near: number; far: number; plate: boolean };
+const GUARD: Style = { health: 5, walk: 46, aim: 0.6, burst: 1, between: 0, speed: 122, rest: [1, 1.8], near: 60, far: 160, plate: false };
+const SHIELD: Style = { health: 7, walk: 27, aim: 0.72, burst: 2, between: 0.16, speed: 114, rest: [1.5, 2.2], near: 48, far: 145, plate: true };
+/** Altura del tiro sobre el piso: agachado, pasa por arriba. El brazo se dibuja apenas más abajo. */
+const GUN_UP = 18;
+const ARM_UP = 17;
 
 type Phase = "walk" | "aim" | "fire" | "rest";
 
@@ -62,7 +62,7 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
         const crowd = w.foes.some((f) => f !== foe && !f.gone && f.kind !== "drone" && f.kind !== "hauler" && Math.sign(f.body.x - body.x) === dir && Math.abs(f.body.x - body.x) < 17 && Math.abs(f.body.y - body.y) < 20);
         if (far && !crowd && dist > 12) goal = dir * style.walk;
         else if (dist < 24 && !aim.boxed) goal = -dir * style.walk * 0.7;
-        if (cool <= 0 && (level || above) && dist < style.far && body.grounded && onScreen(w, body.x) && mayAim(w)) {
+        if (cool <= 0 && (level || above) && dist < style.far && body.grounded && onScreen(w, body.x) && takeTurn(w, foe)) {
           up = above && !level;
           go("aim");
           w.audio.charge();
@@ -71,11 +71,11 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
         guard = goTo(guard, 0, dt * 5);
         if (clock > style.aim) { go("fire"); left = style.burst; }
       } else if (phase === "fire") {
-        if (clock > BETWEEN || left === style.burst) {
+        if (clock > style.between || left === style.burst) {
           clock = 0;
           left--;
           const m = muzzle();
-          w.shots.bolt(m.x, m.y, up ? 0 : dir * BOLT_SPEED, up ? -BOLT_SPEED : 0);
+          w.shots.orb(m.x, m.y, up ? 0 : dir * style.speed, up ? -style.speed : 0);
           w.effects.glint(m.x, m.y, up ? 0 : dir, up ? -1 : 0, 6, "rose");
           w.audio.bolt();
           if (left <= 0) go("rest");
@@ -117,12 +117,21 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
       const hot = phase === "aim" && Math.floor(t * 20) % 2 === 0;
       const gun = cannonArt(step, dir < 0, hot);
       const back = phase === "fire" && clock < 0.06 ? 2 : 0;
-      g.drawImage(shown(gun.img), x + dir * (up ? 2 : 1 - back) - gun.px, y - GUN_UP + 1 + (up ? back : 0) + slump - gun.py);
+      g.drawImage(shown(gun.img), x + dir * (up ? 2 : 1 - back) - gun.px, y - ARM_UP + 1 + (up ? back : 0) + slump - gun.py);
       if (plate) {
         const p = plateArt(foe.flash > 0);
         g.drawImage(dir > 0 ? p.right : p.left, x + dir * 12 - Math.floor(p.w / 2), Math.round(y - 21 + (1 - guard) * 7));
       }
       if (foe.stun > 0) for (let i = 0; i < 3; i++) if (rand(i + Math.floor(t * 16)) > 0.5) dot(g, x - 6 + rand(i * 3 + Math.floor(t * 16)) * 12, y - 24 + rand(i * 5 + Math.floor(t * 16)) * 14, PAL.sparkLight, 2, 1);
+    },
+    drawOver(g, camX, camY, t) {
+      // la bola crece en la punta del caño: cuando se pone blanca, sale
+      if (phase !== "aim") return;
+      const k = clock / style.aim;
+      const m = muzzle();
+      const [x, y] = [m.x - camX, m.y - camY];
+      ball(g, x, y, 0.8 + k * 3, Math.floor(t * 22) % 2 ? PAL.roseDark : PAL.rose);
+      ball(g, x, y, k * 2, k > 0.78 ? PAL.bone : PAL.rose);
     },
     picture: () => guardBody(-1)[dir > 0 ? "right" : "left"],
     lights: () => (foe.stun > 0 ? [] : [{ x: body.x + dir * 3, y: body.y - 18, r: phase === "aim" ? 34 : 24, a: 0.72, tint: "rose" }]),

@@ -129,7 +129,7 @@ export const PAL = {
 } as const;
 
 /** De qué color puede ser una luz. */
-export type Tint = "ember" | "spark" | "gold" | "rose" | "life";
+export type Tint = "ember" | "spark" | "gold" | "rose" | "life" | "violet" | "plain";
 
 /** Color de la penumbra por tinte (las bandas intermedias de luz se tiñen). */
 export const TINT_SHADOW: Record<Tint, [number, number, number]> = {
@@ -138,6 +138,8 @@ export const TINT_SHADOW: Record<Tint, [number, number, number]> = {
   gold: [26, 20, 6],
   rose: [30, 6, 14],
   life: [10, 24, 8],
+  violet: [20, 10, 36],
+  plain: [16, 15, 22],
 };
 
 /** Neones de la ciudad y del bosque: apagado, base, claro y casi blanco. */
@@ -147,4 +149,26 @@ export const NEON: Record<Tint, [string, string, string, string]> = {
   gold: ["#40330f", "#e0b020", "#ffe45c", "#fffbd6"],
   rose: ["#451238", "#e03bb0", "#ff74d8", "#ffe3f7"],
   ember: ["#46210c", "#e8742a", "#ffa455", "#ffecd6"],
+  violet: ["#24124f", "#7c4df0", "#ab8cff", "#efe6ff"],
+  plain: ["#2b2c36", "#8f96a6", "#c9ced8", "#f7f3ea"],
 };
+
+/** Los materiales de Gary, del más hondo al más claro. Las sombras tiran a frío y las luces, a cálido. */
+export const CLOTH = {
+  olive: ["#1f2320", "#3a4230", "#616b3b", "#8b934e", "#b9bb72"],
+  canvas: ["#231f2a", "#443c48", "#6d6268", "#978a84", "#c2b5a2"],
+  strap: ["#2a2426", "#54463c", "#86714f", "#b39a6c", "#dcc794"],
+  leather: ["#130f10", "#2b1f1d", "#4a3428", "#704f37", "#9a7350"],
+  steel: ["#22253a", "#434a60", "#7a8398", "#aab3c4", "#dde4ee"],
+  helmet: ["#1b2024", "#3c444a", "#6b747a", "#9aa3a5", "#cfd5d2"],
+  mustard: ["#4f3510", "#8a611a", "#c98f28", "#f0bd45", "#ffe08a"],
+  skin: ["#4a2a22", "#8d5638", "#cf9164", "#efb88a", "#ffdcb4"],
+  beard: ["#1b1012", "#33201b", "#54372a", "#775040", "#9a6e57"],
+  shade: ["#0b0910", "#0f0c15", "#15111c", "#1c1724", "#251e2e"],
+} as const;
+
+/** Un color listo para escribir directo en los píxeles de una imagen (ABGR). */
+export function packed(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return ((255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+}

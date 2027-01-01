@@ -1,20 +1,21 @@
 import { chase, clamp, dot, type G } from "@/core/draw";
-import { createLighting, type Light } from "@/core/lighting";
-import { NEON, PAL } from "@/core/palette";
+import { createLighting, levelAt, type Light } from "@/core/lighting";
+import { PAL } from "@/core/palette";
 import { keptCanvas } from "@/core/keptCanvas";
 import { drawFire } from "@/art/fleet";
-import { garyBall } from "@/art/garyArt";
-import { drawGary } from "@/art/garyDraw";
-import { cellArt, crateArt, drawRefuge, medkitArt } from "@/art/itemArt";
+import type { GaryState } from "@/art/gary/actor";
+import { createGaryView } from "@/art/gary/view";
+import { ammoArt, cellArt, crateArt, drawCore, drawRefuge, drawRound, medkitArt } from "@/art/itemArt";
 import { drawPod, podBeat } from "@/art/pod";
 import { flashOf } from "@/art/robotArt";
 import { roomWindows } from "@/art/roomArt";
 import { createScenery, type Scenery } from "@/art/scenery";
 import { walkerWreck } from "@/art/walkerArt";
 import { drawAsh, drawWarSky } from "@/art/warSky";
-import { MAX_CHARGE, RIFLE } from "@/game/arsenal";
+import { RIFLE } from "@/game/arsenal";
 import { powerOf } from "@/game/capsule";
-import { stanceOf } from "@/game/gary";
+import { muzzleOf, type Gary } from "@/game/gary";
+import { CORE_LIFE, ROUND_LIFE } from "@/game/items";
 import { drawCapsuleMark, glowOf, type World } from "@/game/world";
 import type { LevelPlan } from "@/levels/types";
 
@@ -23,11 +24,25 @@ import type { LevelPlan } from "@/levels/types";
 /** Claridad de la calle: la que dan los incendios y las naves. */
 const OUTSIDE = 0.64;
 
+/** Lo que queda poco tiempo en el piso, titila. */
+const shown = (age: number, life: { all: number; blink: number }, t: number) => age < life.blink || Math.floor(t * 12) % 2 === 0;
+
+/** Gary, contado para el dibujo: todo visto desde sus pies y mirando a la derecha. */
+function stateOf(p: Gary): GaryState {
+  const { body, dir } = p;
+  return {
+    dir, vx: body.vx * dir, vy: body.vy, grounded: body.grounded, loaded: p.loaded, low: p.low, roll: p.roll > 0 ? 1 - p.roll / p.rollTime : -1, stride: p.stride, sinceHurt: p.sinceHurt, down: p.down, squash: p.squash,
+    aiming: p.ready > 0 || p.aim !== "side" || (p.low && p.roll <= 0), angle: p.angle, muzzle: muzzleOf(p, p.angle), weapon: p.weapon, kick: p.kick, tint: RIFLE[p.mode].tint, charge: p.ammo >= RIFLE[p.mode].cost ? 1 : 0,
+    scarf: p.scarf.map((q) => ({ x: (q.x - body.x) * dir, y: q.y - body.y })),
+  };
+}
+
 export type Stage = { scenery: Scenery; draw: (g: G, w: World, t: number, dt: number) => void };
 
 export function createStage(plan: LevelPlan): Stage {
   const scenery = createScenery(plan);
   const lighting = createLighting();
+  const garyView = createGaryView();
   const windows = plan.rooms.flatMap(roomWindows);
   let ambient = OUTSIDE;
 
@@ -45,35 +60,18 @@ export function createStage(plan: LevelPlan): Stage {
     for (const f of plan.fires) if (near(f.x, 70)) out.push({ x: f.x, y: f.y - 6, r: 44 + f.size * 1.6 + Math.sin(t * 9 + f.x) * 4, a: 0.78, tint: "ember" });
     for (const r of w.refuges) if (near(r.x, 100)) out.push(r.lit ? { x: r.x, y: r.y - 16, r: 86 + Math.sin(t * 8 + r.x) * 4, a: 0.85, tint: "gold" } : { x: r.x, y: r.y - 16, r: 26, a: 0.5, tint: "gold" });
     for (const q of windows) if (near(q.x, 60)) out.push({ x: q.x + 13, y: q.y + 20, r: 52, a: 0.5, tint: "ember" });
-    for (const it of w.items.list) out.push({ x: it.body.x, y: it.body.y - 5, r: 26, a: 0.7, tint: "ember" });
-    for (const m of w.items.motes) out.push({ x: m.x, y: m.y, r: 14, a: 0.7, tint: "spark" });
+    for (const it of w.items.list) out.push(it.kind === "core" ? { x: it.body.x, y: it.body.y - 9, r: 44, a: 0.85, tint: RIFLE[it.mode].tint } : { x: it.body.x, y: it.body.y - 5, r: 26, a: 0.7, tint: "ember" });
+    for (const q of w.items.rounds) out.push({ x: q.body.x, y: q.body.y - 2, r: 12, a: 0.7, tint: "gold" });
     for (const k of w.wrecks) if (k.age < 6) out.push({ x: k.x, y: k.y - 20, r: 70, a: 0.7 * (1 - k.age / 6), tint: "ember" });
     return out;
   }
 
-  function drawPeople(g: G, w: World, camX: number, camY: number, t: number) {
+  function drawPeople(g: G, w: World, camX: number, camY: number, t: number, dt: number) {
     const { gary, capsule } = w;
     const pod = { power: powerOf(capsule), sinceHit: capsule.sinceHit, shaking: capsule.tug > 0 && capsule.state !== "carried" };
     if (capsule.state !== "carried") drawPod(g, capsule.body.x - camX, capsule.body.y - camY, t, pod);
     for (const f of w.foes) if (f.body.x > camX - 50 && f.body.x < camX + w.view.w + 50) f.draw(g, Math.round(f.body.x) - camX, Math.round(f.body.y) - camY, t);
-    const [x, y] = [Math.round(gary.body.x) - camX, Math.round(gary.body.y) - camY];
-    // titila mientras no lo pueden lastimar
-    if (gary.safe > 0 && gary.roll <= 0 && gary.down < 0 && Math.floor(t * 20) % 2) return;
-    if (gary.roll > 0) {
-      const ball = garyBall(Math.floor((0.3 - gary.roll) / 0.05) * gary.dir);
-      g.drawImage(gary.dir > 0 ? ball.right : ball.left, x - Math.floor(ball.w / 2), y - ball.h + 7);
-      return;
-    }
-    if (gary.down >= 0) {
-      // cae de rodillas, y ahí se queda
-      const pose = { stance: "kneel" as const, lean: 2 as const, look: 1 as const };
-      drawGary(g, x, y, t, { ...pose, dir: gary.dir, weapon: "pistol", aim: gary.dir > 0 ? 1.2 : Math.PI - 1.2, kick: 0, charge: 0, tint: "spark", scarf: gary.scarf.map((p) => ({ x: p.x - camX, y: p.y - camY })), pod: null });
-      return;
-    }
-    drawGary(g, x, y, t, {
-      ...stanceOf(gary), dir: gary.dir, weapon: gary.weapon, aim: gary.tilt, kick: gary.kick, charge: gary.charge / MAX_CHARGE, tint: RIFLE[gary.mode].tint,
-      scarf: gary.scarf.map((p) => ({ x: p.x - camX, y: p.y - camY })), pod: capsule.state === "carried" ? pod : null,
-    });
+    garyView.drawPack(g, Math.round(gary.body.x) - camX, Math.round(gary.body.y) - camY, t, dt, stateOf(gary), capsule.state === "carried" ? pod : null);
   }
 
   function drawThings(g: G, w: World, camX: number, camY: number, t: number) {
@@ -91,7 +89,11 @@ export function createStage(plan: LevelPlan): Stage {
       g.drawImage(c.flash > 0 ? flashOf(img, keptCanvas) : img, Math.round(c.rect.x) - camX, Math.round(c.rect.y) - camY);
     }
     for (const it of w.items.list) {
-      const art = it.kind === "medkit" ? medkitArt() : cellArt();
+      if (it.kind === "core") {
+        if (shown(it.age, CORE_LIFE, t)) drawCore(g, Math.round(it.body.x) - camX, Math.round(it.body.y) - camY, it.mode, RIFLE[it.mode].tint, t);
+        continue;
+      }
+      const art = it.kind === "medkit" ? medkitArt() : it.kind === "ammo" ? ammoArt() : cellArt();
       g.drawImage(art.right, Math.round(it.body.x - art.w / 2) - camX, Math.round(it.body.y - art.h - 1.5 + Math.sin(t * 3.4 + it.body.x) * 1.5) - camY);
     }
   }
@@ -124,17 +126,19 @@ export function createStage(plan: LevelPlan): Stage {
       drawWarSky(g, view, camX, plan.ground - camY, t);
       scenery.draw(g, camX, camY, view.w);
       drawThings(g, w, camX, camY, t);
-      drawPeople(g, w, camX, camY, t);
+      drawPeople(g, w, camX, camY, t, dt);
       w.effects.drawUnder(g, camX, camY);
       lighting.resize(view.w, view.h);
-      g.drawImage(lighting.render(lightsOf(w, t), camX, camY, Math.round(ambient * 100) / 100), 0, 0);
+      const lights = lightsOf(w, t);
+      g.drawImage(lighting.render(lights, camX, camY, Math.round(ambient * 100) / 100), 0, 0);
+      const { gary } = w;
+      // recién golpeado titila: no lo pueden lastimar
+      const faint = gary.sinceHurt < 2 && gary.safe > 0 && gary.roll <= 0 && gary.down < 0 && Math.floor(t * 18) % 2 === 1;
+      garyView.drawBody(g, Math.round(body.x) - camX, Math.round(body.y) - camY, dt, { state: stateOf(gary), cam: { x: camX, y: camY }, level: levelAt(lights, body.x, body.y - 16, ambient), faint });
 
       w.barrage.draw(g, camX, camY, view.h, t);
       for (const f of w.foes) f.drawOver?.(g, camX, camY, t);
-      for (const m of w.items.motes) {
-        dot(g, m.x - camX - 1, m.y - camY - 1, NEON.spark[1], 3, 3);
-        dot(g, m.x - camX, m.y - camY, NEON.spark[3]);
-      }
+      for (const q of w.items.rounds) if (shown(q.age, ROUND_LIFE, t)) drawRound(g, Math.round(q.body.x) - camX, Math.round(q.body.y) - camY, q.spin);
       w.shots.draw(g, camX, camY, t);
       w.effects.drawOver(g, camX, camY);
       drawAsh(g, view, camX, camY, t);

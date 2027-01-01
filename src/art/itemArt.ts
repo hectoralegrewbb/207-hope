@@ -1,10 +1,11 @@
-import { dot, type G } from "@/core/draw";
-import { PAL } from "@/core/palette";
-import type { Sprite } from "@/core/pixelArt";
+import { dot, rand, type G } from "@/core/draw";
+import { CLOTH, NEON, PAL, type Tint } from "@/core/palette";
+import { bake, type Sprite } from "@/core/pixelArt";
+import type { RifleMode } from "@/game/arsenal";
 import { box, forge } from "@/art/forge";
 import { drawFire } from "@/art/fleet";
 
-/** Cajas, botiquines, celdas y el fogón de cada refugio. */
+/** Cajas, botiquines, celdas, balas, núcleos y el fogón de cada refugio. */
 
 let crate: Sprite | null = null;
 export const crateArt = () => (crate ??= forge(16, 16, (g) => {
@@ -34,6 +35,64 @@ export const cellArt = () => (cell ??= forge(9, 13, (g) => {
   dot(g, 2, 4, PAL.emberHot, 5, 2);
   dot(g, 2, 8, PAL.void, 5, 1);
 }));
+
+let ammo: Sprite | null = null;
+/** La caja de balas del 207, con las puntas asomando. */
+export const ammoArt = () => (ammo ??= forge(15, 12, (g) => {
+  for (let i = 0; i < 4; i++) {
+    dot(g, 2 + i * 3, 0, PAL.void, 3, 5);
+    dot(g, 3 + i * 3, 1, PAL.copper, 1, 1);
+    dot(g, 3 + i * 3, 2, PAL.gold, 1, 3);
+  }
+  box(g, 0, 4, 15, 8, [CLOTH.olive[3], CLOTH.olive[2], CLOTH.olive[1]], 0);
+  dot(g, 2, 7, PAL.line, 11, 2);
+  for (let i = 0; i < 4; i++) dot(g, 3 + i * 3, 7 + (i % 2), PAL.void, 1, 1);
+}));
+
+// ---------- los núcleos ----------
+
+/** Qué hace cada bala, en 5 por 5. El mismo signo va en el núcleo y en el tablero. */
+const SIGNS: Record<RifleMode, string[]> = {
+  burst: [".....", "w.w.w", "w.w.w", "w.w.w", "....."],
+  pierce: ["..w..", "...w.", "wwwww", "...w.", "..w.."],
+  spread: ["...w.", ".w..w", "w..w.", ".w..w", "...w."],
+  seek: [".www.", "w...w", "w.w.w", "w...w", ".www."],
+  blast: ["w.w.w", ".www.", "wwwww", ".www.", "w.w.w"],
+  pulse: ["..w..", ".w.w.", "w...w", ".w.w.", "..w.."],
+};
+const signs = new Map<string, Sprite>();
+export function signArt(mode: RifleMode, color: string): HTMLCanvasElement {
+  const key = mode + color;
+  let out = signs.get(key);
+  if (!out) signs.set(key, (out = bake(SIGNS[mode], { w: color })));
+  return out.right;
+}
+
+const SHELL = ["..AAAAAAA..", ".ABBBBBBBC.", "ABkkkkkkkCD", "ABk.....kCD", "ABk.....kCD", "ABk.....kCD", "ABk.....kCD", "ABk.....kCD", "ABkkkkkkkCD", ".BCCCCCCCD.", "..DDDDDDD.."];
+let core: Sprite | null = null;
+const coreShell = () => (core ??= bake(SHELL, { A: PAL.hullEdge, B: PAL.hullLight, C: PAL.hull, D: PAL.hullDark, k: PAL.void }));
+
+/** El núcleo de un robot, flotando. `x` es el centro e `y`, el piso. */
+export function drawCore(g: G, x: number, y: number, mode: RifleMode, tint: Tint, t: number) {
+  const [off, base, light, white] = NEON[tint];
+  const top = y - 15 + Math.round(Math.sin(t * 4 + x) * 1.5);
+  const beat = Math.sin(t * 7 + x) > 0;
+  dot(g, x - 3, top + 3, beat ? base : off, 7, 7);
+  g.drawImage(coreShell().right, x - 5, top);
+  g.drawImage(signArt(mode, beat ? white : light), x - 2, top + 3);
+  // un hilo de luz hasta el piso y chispas que suben: se ve de lejos
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 0.9 + rand(i * 7 + x)) % 1;
+    dot(g, x - 6 + rand(i * 3 + x) * 12, y - 2 - k * 22, k < 0.6 ? light : base, 1, 2);
+  }
+  dot(g, x - 4, y - 1, base, 9, 1);
+}
+
+/** Una bala suelta, de punta o acostada. */
+export function drawRound(g: G, x: number, y: number, spin: number) {
+  if (Math.floor(spin) % 2) { dot(g, x - 2, y - 2, PAL.goldDark, 5, 2); dot(g, x - 2, y - 2, PAL.gold, 3, 1); dot(g, x + 1, y - 2, PAL.copper, 2, 1); }
+  else { dot(g, x - 1, y - 4, PAL.goldDark, 2, 5); dot(g, x - 1, y - 2, PAL.gold, 1, 3); dot(g, x - 1, y - 4, PAL.copper, 1, 2); }
+}
 
 /** El refugio del 207: un tacho con fuego y su trapo mostaza. `x` es el centro e `y`, el piso. */
 export function drawRefuge(g: G, x: number, y: number, lit: boolean, t: number) {

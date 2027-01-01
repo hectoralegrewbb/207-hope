@@ -10,7 +10,7 @@ export type Camera = { off: number; lead: number; y: number; floor: number; from
 export const createCamera = (): Camera => ({ off: 0, lead: 0, y: 0, floor: 0, from: 0, to: 0, fresh: true });
 
 /** Lo que puede saltar sin que la cámara suba. */
-const SLACK = 46;
+const SLACK = 66;
 /** Velocidad a la que se cierran los límites de una emboscada. */
 const CLOSE = 260;
 
