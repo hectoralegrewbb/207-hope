@@ -165,6 +165,14 @@ export const CLOTH = {
   skin: ["#4a2a22", "#8d5638", "#cf9164", "#efb88a", "#ffdcb4"],
   beard: ["#1b1012", "#33201b", "#54372a", "#775040", "#9a6e57"],
   shade: ["#0b0910", "#0f0c15", "#15111c", "#1c1724", "#251e2e"],
+  // los demás del escuadrón
+  navy: ["#161b2c", "#27314b", "#435273", "#64779c", "#94a7c4"],
+  earth: ["#211713", "#40291f", "#66452f", "#8e6644", "#bb9066"],
+  ashen: ["#1d1f26", "#343943", "#555c66", "#7d858c", "#abb0b0"],
+  fern: ["#17221c", "#28402f", "#446447", "#67895f", "#95b283"],
+  auburn: ["#2a1210", "#4f211a", "#7f3826", "#ab5634", "#d08250"],
+  silver: ["#2c2a30", "#504c52", "#7f7a7c", "#aaa5a2", "#d2cdc4"],
+  umber: ["#2c1a14", "#5a3726", "#8c5a3c", "#b37c55", "#d8a67c"],
 } as const;
 
 /** Un color listo para escribir directo en los píxeles de una imagen (ABGR). */

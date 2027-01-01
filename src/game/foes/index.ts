@@ -4,10 +4,10 @@ import { createGuard, createShield } from "@/game/foes/guard";
 import { createHauler } from "@/game/foes/hauler";
 import { createMine } from "@/game/foes/mine";
 import { createWalker } from "@/game/foes/walker";
-import type { FoeKind } from "@/levels/types";
+import type { RobotKind } from "@/levels/types";
 
-/** Todos los enemigos. Para sumar uno: su archivo, su nombre en FoeKind y su renglón acá. */
-export const FOES: Record<FoeKind, FoeMaker> = {
+/** Todos los robots. Para sumar uno: su archivo, su nombre en RobotKind y su renglón acá. Las balizas las pone front.ts. */
+export const FOES: Record<RobotKind, FoeMaker> = {
   guard: createGuard,
   shield: createShield,
   drone: createDrone,

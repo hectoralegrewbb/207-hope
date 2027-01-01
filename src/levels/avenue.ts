@@ -1,10 +1,9 @@
-import { rand } from "@/core/draw";
-import { styleAt, type Tower } from "@/art/town/facade";
-import type { Block, Decor, Ledge, LevelPlan, Spawn } from "@/levels/types";
+import { createYard } from "@/levels/yard";
+import type { LevelPlan } from "@/levels/types";
 
 /**
- * Nivel 1: la avenida, el día que se la llevaron por delante. Gary llega solo, encuentra la cápsula junto al camión del
- * escuadrón y la lleva hasta la boca del subte.
+ * Nivel 5: la avenida. Gary ya tiene la cápsula y cruza lo que quedó de la ciudad hasta la boca del subte. Del grupo que lo
+ * esperaba quedó el camión.
  *
  * Medidas útiles: solo, Gary salta 56 de alto; con la cápsula, 42. Un toque corto de salto, 36 y 29. Los pasos obligados tienen
  * hasta 24.
@@ -13,43 +12,13 @@ import type { Block, Decor, Ledge, LevelPlan, Spawn } from "@/levels/types";
 const W = 4360;
 const H = 368;
 const GROUND = 272;
+const { towers, blocks, ledges, decor, town, road, block, ledge, put, mound, bus, guard, shield, mine, drone, hauler } = createYard(GROUND, H);
 
-const towers: Tower[] = [];
-/** Donde la calle se abre y se ve el cielo. */
-const GAPS: [number, number][] = [[2096, 2772], [3560, 4130]];
-for (let x = -30, i = 3; x < W; i++) {
-  const w = 92 + Math.floor(rand(i * 4) * 62);
-  const gap = GAPS.find(([a, b]) => x + w > a && x < b);
-  if (gap) { x = gap[1]; continue; }
-  towers.push({ x, w, top: GROUND - 84 - Math.floor(rand(i * 6) * 96), ...styleAt(i, 2), seed: 60 + i, dim: 0.97, ruin: true, roof: true });
-  x += w + (i % 2 ? 6 : 34);
-}
+// donde la calle se abre se ve el cielo
+town({ from: -30, to: W, gaps: [[2096, 2772], [3560, 4130]], wide: [92, 62], tall: [84, 96], seed: 3, ruin: true, dim: 0.97, space: [34, 6] });
+road(-80, [[2880, 0], [2904, 8], [2992, 16], [3016, 8], [3150, 0], [3174, 8], [3270, 16], [3294, 8], [W + 80, 0]]);
 
-const blocks: Block[] = [];
-const ledges: Ledge[] = [];
-const decor: Decor[] = [];
-
-/** Tramos de calle, de izquierda a derecha: hasta dónde llega cada uno y cuánto baja. */
-const ROAD: [to: number, drop: number][] = [[2880, 0], [2904, 8], [2992, 16], [3016, 8], [3150, 0], [3174, 8], [3270, 16], [3294, 8], [W + 80, 0]];
-let from = -80;
-for (const [to, drop] of ROAD) {
-  blocks.push({ x: from, y: GROUND + drop, w: to - from, h: H - GROUND - drop, made: "street" });
-  from = to;
-}
-
-const block = (made: Block["made"], x: number, h: number, w: number, lift = 0) => void blocks.push({ x, y: GROUND - h - lift, w, h, made });
-const ledge = (made: Ledge["made"], x: number, up: number, w: number) => void ledges.push({ x, y: GROUND - up, w, made });
-const put = (kind: Decor["kind"], x: number, flip = false, up = 0) => void decor.push({ kind, x, y: GROUND - up, flip });
-/** Un montón de cascotes, en escalones que se suben caminando. */
-const mound = (x: number, w: number, steps: number) => {
-  for (let i = 0; i < steps; i++) blocks.push({ x: x + i * 9, y: GROUND - (i + 1) * 5, w: w - i * 18, h: 5, made: "rubble" });
-};
-const bus = (kind: "bus" | "burntBus", x: number, flip = false) => {
-  put(kind, x, flip);
-  ledge("none", x - 36, 31, 72);
-};
-
-// ---------- A. Solo ----------
+// ---------- A. A cuestas ----------
 block("concrete", -60, 130, 76);
 block("concrete", 16, 42, 22);
 put("lamppost", 118);
@@ -66,7 +35,7 @@ put("grave", 676);
 put("truck", 748);
 put("flag", 812);
 
-// ---------- B. A cuestas ----------
+// ---------- B. Pasando el camión ----------
 block("barricade", 948, 12, 30);
 block("concrete", 1064, 20, 112);
 block("concrete", 1096, 20, 52, 20);
@@ -111,17 +80,13 @@ ledge("plank", 3884, 34, 46);
 put("subway", 4262);
 put("flag", 4196);
 
-const guard = (x: number, dir: 1 | -1 = -1): Spawn => ({ kind: "guard", x, y: GROUND, dir });
-const shield = (x: number, dir: 1 | -1 = -1): Spawn => ({ kind: "shield", x, y: GROUND, dir });
-const mine = (x: number, dir: 1 | -1 = -1): Spawn => ({ kind: "mine", x, y: GROUND, dir });
-const drone = (x: number, up: number): Spawn => ({ kind: "drone", x, y: GROUND - up });
-const hauler = (x: number, up: number): Spawn => ({ kind: "hauler", x, y: GROUND - up });
-
 export const AVENUE: LevelPlan = {
   id: "avenida", name: "La avenida", w: W, h: H, ground: GROUND,
+  sky: { dawn: 0, light: 0.64, beams: 9 },
   start: { x: 70, y: GROUND },
-  capsule: { x: 836, y: GROUND },
+  capsule: { x: 70, y: GROUND, carried: true },
   exit: 4250,
+  beacons: [], mates: [],
   towers, blocks, ledges, decor,
   rooms: [
     { x: HOUSE.x + 2, y: GROUND - HOUSE.top + 2, w: HOUSE.w - 4, h: HOUSE.top - 2, light: 0.16, seed: 3 },
@@ -162,8 +127,5 @@ export const AVENUE: LevelPlan = {
   ],
   pickups: [{ kind: "medkit", x: 2300, y: GROUND - 58 }, { kind: "spark", x: 2660, y: GROUND - 58 }, { kind: "ammo", x: 3683, y: GROUND - 34 }, { kind: "ammo", x: 3907, y: GROUND - 34 }],
   checkpoints: [{ x: 880, y: GROUND }, { x: 1464, y: GROUND }, { x: 2090, y: GROUND }, { x: 2800, y: GROUND }, { x: 3500, y: GROUND }],
-  tips: [
-    { at: 20, text: "move" }, { at: 150, text: "jump" }, { at: 235, text: "shoot" }, { at: 345, text: "dodge" }, { at: 520, text: "rifle" }, { at: 650, text: "core" },
-    { at: 812, text: "carry" }, { at: 872, text: "drop" }, { at: 965, text: "hands" }, { at: 1125, text: "mine" }, { at: 1700, text: "hauler" }, { at: 2330, text: "shield" }, { at: 2840, text: "barrage" }, { at: 3660, text: "boss" },
-  ],
+  tips: [{ at: 20, text: "drop" }, { at: 300, text: "hands" }, { at: 1700, text: "hauler" }, { at: 2840, text: "barrage" }, { at: 3660, text: "boss" }],
 };

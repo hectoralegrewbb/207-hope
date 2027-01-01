@@ -1,8 +1,12 @@
 import { RIFLE } from "@/game/arsenal";
+import { floorAt } from "@/game/body";
 import type { Foe } from "@/game/foes/foe";
 import { NOTHING, type Command, type World } from "@/game/world";
 
-/** Un jugador de mentira: carga la cápsula, la apoya para pelear, esquiva lo que llega a ver y sigue. */
+/**
+ * Un jugador de mentira: esquiva lo que llega a ver, pelea y va a lo que sigue. Sin cápsula, eso es la baliza más cercana (y
+ * volver, cuando todo se cae). Con ella, la carga, la apoya para pelear y avanza.
+ */
 
 /** Cuánto tarda en reaccionar, y cuántas veces de cada diez se acuerda de esquivar. */
 const REACTION = 0.25;
@@ -18,16 +22,56 @@ export function createPilot(seed: number, spare = 30) {
   let calm = 0;
   let blockedFor = 0;
   let hold = 0;
+  /** La tabla a la que está trepando. */
+  let rung: { x: number; y: number; w: number } | null = null;
   /** Cuándo vio cada tiro: recién reacciona un rato después. */
   const seen = new Map<object, { at: number; done: boolean }>();
 
   const nearest = (w: World): Foe | null => {
     const thief = w.foes.find((f) => f.kind === "hauler" && w.capsule.state === "stolen");
     if (thief) return thief;
-    const visible = w.foes.filter((f) => f.body.x > w.view.x - 4 && f.body.x < w.view.x + w.view.w + 4);
+    const visible = w.foes.filter((f) => f.kind !== "beacon" && f.body.x > w.view.x - 4 && f.body.x < w.view.x + w.view.w + 4);
     const far = (f: Foe) => Math.abs(f.body.x - w.gary.body.x) + (f.kind === "hauler" ? 60 : 0);
     return visible.sort((a, b) => far(a) - far(b))[0] ?? null;
   };
+
+  /** Adónde hay que ir ahora, o null si no hay que moverse. */
+  const goalOf = (w: World): { x: number; y: number; beacon?: Foe } | null => {
+    if (w.fall?.running()) return { x: w.plan.shelter!, y: w.plan.ground };
+    const b = w.front.nearest(w.gary.body.x);
+    if (b) return { x: b.body.x, y: b.body.y, beacon: b };
+    return w.plan.exit === undefined ? null : { x: w.plan.exit + 99, y: w.plan.ground };
+  };
+
+  /** Camina, trepa de tabla en tabla si está arriba, y le tira a la baliza cuando la tiene a tiro. */
+  function travel(w: World, c: Command, goal: { x: number; y: number; beacon?: Foe }, leap: (time?: number) => void, armed: boolean) {
+    const { gary } = w;
+    const { body } = gary;
+    const dx = goal.x - body.x;
+    const way = dx > 0 ? 1 : -1;
+    if (goal.y < body.y - 30 && Math.abs(dx) < 150) {
+      // en el aire sigue yendo a la que había elegido
+      const reach = w.plan.ledges.filter((l) => l.y < body.y - 6 && body.y - l.y < 50 && Math.abs(l.x + l.w / 2 - goal.x) < 130 && l.y >= goal.y - 4);
+      if (body.grounded) rung = reach.sort((a, b) => a.y - b.y)[0] ?? null;
+      const next = rung;
+      if (next) {
+        const gap = next.x + next.w / 2 - body.x;
+        if (Math.abs(gap) > next.w / 2 - 9) {
+          c.x = gap > 0 ? 1 : -1;
+          // la que sigue está al costado: salta desde el borde
+          if (body.grounded && !floorAt(w.land, body.x + c.x * 8, body.y, 4)) leap(0.45);
+        } else if (body.grounded) leap(0.45);
+        if (!body.grounded) c.x = Math.abs(gap) > 8 ? (gap > 0 ? 1 : -1) : 0;
+        return;
+      }
+    }
+    const level = Math.abs(goal.y - body.y) < 30;
+    if (!goal.beacon || Math.abs(dx) > 118 || !level) { c.x = Math.abs(dx) > 6 ? way : 0; return; }
+    if (gary.dir !== way) c.x = way;
+    else if (Math.abs(dx) < 34) c.x = way === 1 ? -1 : 1;
+    else if (armed && gary.ammo > spare) { c.rifle = true; c.riflePressed = true; }
+    else c.pistol = true;
+  }
 
   return (w: World, dt: number): Command => {
     const c: Command = { ...NOTHING };
@@ -64,7 +108,10 @@ export function createPilot(seed: number, spare = 30) {
 
     const foe = nearest(w);
     calm = foe ? 0 : calm + dt;
-    const fighting = !!foe && (Math.abs(foe.body.x - body.x) < 190 || !!w.director.arena());
+    const goal = goalOf(w);
+    const fleeing = !!w.fall?.running();
+    const fighting = !!foe && !(fleeing && Math.sign(foe.body.x - body.x) !== Math.sign(goal!.x - body.x)) && (Math.abs(foe.body.x - body.x) < 190 || !!w.director.arena());
+    const hurt = w.squad.grim ? undefined : w.squad.list.find((m) => m.mood === "down" && !m.lost && Math.abs(m.body.x - body.x) < 70 && Math.abs(m.body.y - body.y) < 20);
 
     if (fighting && foe) {
       const heavy = w.foes.filter((f) => f.kind !== "drone" && f.body.x > w.view.x - 20 && f.body.x < w.view.x + w.view.w + 20).length;
@@ -78,6 +125,11 @@ export function createPilot(seed: number, spare = 30) {
         if (Math.abs(dx) > 9) c.x = dx > 0 ? 1 : -1;
         if (Math.abs(dx) < 13 && foe.body.y < body.y - 20) { c.up = true; c.pistol = true; }
         if (flat && Math.abs(dx) < 170) { c.up = false; c.pistol = true; c.x = dx > 0 ? 1 : -1; }
+      } else if (foe.body.y < body.y - 24 || foe.body.y > body.y + 24) {
+        // está en otro piso: se pone justo debajo y tira para arriba, o lo deja y sigue
+        const above = foe.body.y < body.y;
+        if (above && Math.abs(dx) < 40) { if (Math.abs(dx) > 5) c.x = dx > 0 ? 1 : -1; else { c.up = true; c.pistol = true; } }
+        else if (goal) travel(w, c, goal, leap, armed);
       } else if (foe.kind === "mine") {
         c.x = dx > 0 ? 1 : -1;
         if (Math.abs(dx) < 120) { crouch = 0.1; c.pistol = true; }
@@ -96,6 +148,8 @@ export function createPilot(seed: number, spare = 30) {
         if (!facing) c.x = dx > 0 ? 1 : -1;
         else if (range > 150) c.x = dx > 0 ? 1 : -1;
         else if (range < 40) c.x = dx > 0 ? -1 : 1;
+        // desde arriba de algo los tiros le pasan por encima: se acerca
+        if (!flat && body.grounded && foe.body.y > body.y + 2 && range > 22) c.x = dx > 0 ? 1 : -1;
         if (flat && range < 185 && facing) {
           if (!gary.loaded && armed && (tough ? breaks : heavy > 1 || gary.ammo > spare) && (gary.mode !== "spread" || range < 90)) shootRifle();
           else c.pistol = true;
@@ -105,7 +159,13 @@ export function createPilot(seed: number, spare = 30) {
         if (!body.grounded && range < 12 && foe.body.y > body.y) { c.down = true; c.pistol = true; }
       }
       // la cápsula no se descuida
-      if (!gary.loaded && Math.abs(body.x - capsule.body.x) > 120 && capsule.state === "placed") c.x = capsule.body.x > body.x ? 1 : -1;
+      if (capsule.state !== "none" && !gary.loaded && Math.abs(body.x - capsule.body.x) > 120 && capsule.state === "placed") c.x = capsule.body.x > body.x ? 1 : -1;
+    } else if (capsule.state === "none") {
+      // sin nadie cerca: a levantar al que se cayó, y a la baliza
+      if (hurt) {
+        if (w.squad.within(body)) c.carryPressed = true;
+        else c.x = hurt.body.x > body.x ? 1 : -1;
+      } else if (goal) travel(w, c, goal, leap, armed);
     } else {
       // sin nadie cerca: a buscarla y a caminar
       if (!gary.loaded && capsule.state !== "stolen" && (capsule.state === "placed" || capsule.body.x - body.x < 140)) {
@@ -117,6 +177,8 @@ export function createPilot(seed: number, spare = 30) {
       if (gary.loaded && calm > 1 && (gary.health < 4 || capsule.light < 50) && !w.plan.barrages.some((b) => body.x > b.from - 30 && body.x < b.to)) c.x = 0;
     }
 
+    // los huecos se saltan con envión
+    if (c.x && w.plan.water !== undefined && body.grounded && !floorAt(w.land, body.x + c.x * 9, body.y, 40)) leap(0.42);
     if (flee) c.x = flee as 1 | -1;
     if (tumble || (flee && roll() > 0.5)) c.rollPressed = true;
     if (c.x && body.wall === c.x) blockedFor += dt;

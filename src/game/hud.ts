@@ -7,15 +7,19 @@ import { signArt } from "@/art/itemArt";
 import { MAX_AMMO, RIFLE } from "@/game/arsenal";
 import { powerOf } from "@/game/capsule";
 import { MAX_HEALTH } from "@/game/gary";
-import { BOSSES, CARD, NOTICES, ROUNDS, TIPS, WORDS } from "@/game/texts";
+import { BOSSES, NOTICES, ROUNDS, TIPS, WORDS } from "@/game/texts";
 import { GAINED_TIME, type World } from "@/game/world";
 
 /** Lo que se lee mientras se juega: cómo está Gary, cómo está la cápsula, qué hay en la mano y los avisos. */
 
 const HELMET = ["..HHhh..", ".HHyyhh.", ".Hhhhhd.", "dddddddd", "..eeee..", "..bsss..", "..bbbb.."];
 const CAPSULE = [".lllls.", "llllsss", "lrrrrrs", "lryYyrs", "lrYwYrs", "lryYyrs", "lrrrrrs", "lssssss"];
-const faces: { gary?: Sprite; capsule?: Sprite } = {};
+const BEACON = ["...ll...", "..llhh..", ".lhrrhd.", ".lrRRrd.", ".lhrrhd.", "..lhhd..", ".ll..hd.", "l......d"];
+const HAT = [".Hhh.", "Hhhhd", "ddddd"];
+const faces: { gary?: Sprite; capsule?: Sprite; beacon?: Sprite; hat?: Sprite; hatOff?: Sprite } = {};
 const garyFace = () => (faces.gary ??= bake(outlined(HELMET), { k: PAL.void, H: PAL.metalLight, h: PAL.metal, d: PAL.metalDark, y: PAL.line, e: PAL.roomDeep, b: PAL.beard, s: PAL.skin }));
+const beaconFace = () => (faces.beacon ??= bake(outlined(BEACON), { k: PAL.void, l: PAL.hullEdge, h: PAL.hullLight, d: PAL.hull, r: PAL.rose, R: PAL.bone }));
+const hat = (up: boolean) => (up ? (faces.hat ??= bake(outlined(HAT), { k: PAL.void, H: PAL.emberHot, h: PAL.line, d: PAL.lineDark })) : (faces.hatOff ??= bake(outlined(HAT), { k: PAL.void, H: PAL.stoneLight, h: PAL.stone, d: PAL.stoneDark })));
 const capsuleFace = () => (faces.capsule ??= bake(outlined(CAPSULE), { k: PAL.void, l: PAL.metalLight, s: PAL.metalDark, r: PAL.emberDark, y: PAL.ember, Y: PAL.emberLight, w: PAL.emberHot }));
 
 const TIP_IN = 0.25;
@@ -49,8 +53,23 @@ function drawArms(g: G, right: number, { gary, gained }: World, t: number) {
   dot(g, right - full, 36, empty ? PAL.roseDark : light, full, 1);
 }
 
-/** Dibuja el tablero y devuelve dónde quedó el botón de pausa. */
-export function drawHud(g: G, w: number, h: number, world: World, touch: boolean, t: number): Rect {
+/** Cuántas balizas quedan y cómo está el grupo. En la caída, la cuenta no para de subir. */
+function drawZone(g: G, { front, plan, squad, fall }: World, t: number) {
+  const blink = Math.floor(t * 5) % 2;
+  g.drawImage(beaconFace().right, 3, 14);
+  if (front.all > plan.beacons.length) {
+    const jolt = fall && fall.shut < 1 && Math.floor(t * 30) % 2 ? 1 : 0;
+    drawText(g, `${front.down}/${front.all}`, 17 + jolt, 16, blink ? PAL.bone : PAL.rose, 1, PAL.void);
+  } else front.beacons.forEach((b, i) => {
+    dot(g, 17 + i * 9, 16, PAL.void, 9, 7);
+    dot(g, 18 + i * 9, 17, b.gone ? PAL.line : blink ? PAL.rose : PAL.roseDark, 7, 5);
+    dot(g, 18 + i * 9, 17, b.gone ? PAL.emberHot : PAL.rose, 7, 1);
+  });
+  squad.list.filter((m) => m.post === null || m.lost).slice(0, 5).forEach((m, i) => g.drawImage(hat(m.mood !== "down").right, 3 + i * 8, 26));
+}
+
+/** Dibuja el tablero y devuelve dónde quedó el botón de pausa. `chapter`: qué nivel es, para el cartel del principio. */
+export function drawHud(g: G, w: number, h: number, world: World, touch: boolean, t: number, chapter = ""): Rect {
   const { gary, capsule } = world;
   // Gary: seis puntos
   const low = gary.health <= 2 && Math.floor(t * 8) % 2 === 0;
@@ -61,8 +80,9 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
     dot(g, 18 + i * 7, 7, on ? (low ? PAL.rose : PAL.line) : PAL.stoneDark, 5, 5);
     if (on) dot(g, 18 + i * 7, 7, low ? PAL.bone : PAL.emberHot, 5, 1);
   }
+  if (world.front.beacons.length) drawZone(g, world, t);
   // la cápsula: una barra
-  if (capsule.state !== "waiting") {
+  if (capsule.state !== "waiting" && capsule.state !== "none") {
     const power = powerOf(capsule);
     const hit = capsule.sinceHit < 0.3;
     const bar = 42;
@@ -96,15 +116,17 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
   if (world.refuge < 0 && world.t < CARD_TIME) {
     const a = fadeOf(world.t - 0.4, CARD_TIME - 0.4);
     if (a >= 1 || (a > 0 && Math.floor(a * 16) % 2)) {
-      drawTextCentered(g, CARD.place, w / 2, Math.round(h * 0.3), PAL.emberHot, 2, PAL.void);
-      drawTextCentered(g, CARD.who, w / 2, Math.round(h * 0.3) + 16, PAL.line, 1, PAL.void);
+      if (chapter) drawTextCentered(g, chapter, w / 2, Math.round(h * 0.3) - 12, PAL.bone, 1, PAL.void);
+      drawTextCentered(g, world.plan.name, w / 2, Math.round(h * 0.3), PAL.emberHot, 2, PAL.void);
+      drawTextCentered(g, WORDS.who, w / 2, Math.round(h * 0.3) + 16, PAL.line, 1, PAL.void);
     }
   }
   // los consejos van arriba, entre los dos tableros, para no tapar la pelea; en una pantalla angosta, debajo
   if (tip && TIPS[tip.id] && world.t > (world.refuge < 0 ? CARD_TIME : 0)) {
     const text = TIPS[tip.id][touch ? "touch" : "keys"];
     const a = fadeOf(tip.age, 6.5);
-    if (w >= 300) drawHint(g, (64 + w - 78) / 2, touch && boss ? 20 : 4, w - 138, text, a);
+    // recién empezado, el cartel del nivel ocupa el medio
+    if (w >= 300) drawHint(g, (62 + w - 104) / 2, touch && boss ? 20 : 4, w - 168, text, a);
     else drawHint(g, w / 2, 42, w, text, a);
   }
   // al levantar un núcleo: qué bala quedó puesta
@@ -119,10 +141,10 @@ export function drawHud(g: G, w: number, h: number, world: World, touch: boolean
     }
   } else if (notice && !world.lost) {
     const a = fadeOf(notice.age, 2.1);
-    const alert = notice.id === "ambush" || notice.id === "bossIn" || notice.id === "stolen";
+    const alert = notice.id === "ambush" || notice.id === "bossIn" || notice.id === "stolen" || notice.id === "retreat";
     if (a >= 1 || Math.floor(a * 16) % 2) {
       const text = NOTICES[notice.id];
-      const big = alert || notice.id === "go";
+      const big = alert || notice.id === "go" || notice.id === "free";
       const y = Math.round(h * 0.34);
       drawTextCentered(g, text, w / 2, y, alert ? (Math.floor(t * 8) % 2 ? PAL.rose : PAL.bone) : PAL.emberHot, big ? 2 : 1, PAL.void);
       if (notice.id === "go") {

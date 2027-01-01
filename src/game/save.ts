@@ -1,8 +1,10 @@
-/** La partida: hasta qué refugio se llegó y las opciones. Si el navegador no deja guardar, se juega igual. */
+import { FROM_START, type Progress } from "@/game/world";
 
-export type Save = { refuge: number; music: boolean; sfx: boolean; shake: boolean; haptics: boolean; /** Con el dedo: la pistola tira sola si hay un robot en la línea. */ auto: boolean };
+/** La partida: en qué nivel se quedó, desde dónde sigue y las opciones. Si el navegador no deja guardar, se juega igual. */
+
+export type Save = { /** El número de nivel en la campaña, o -1. */ level: number; progress: Progress; music: boolean; sfx: boolean; shake: boolean; haptics: boolean; /** Con el dedo: la pistola tira sola si hay un robot en la línea. */ auto: boolean };
 const KEY = "207-hope";
-const FRESH: Save = { refuge: -1, music: true, sfx: true, shake: true, haptics: true, auto: true };
+const FRESH: Save = { level: -1, progress: FROM_START, music: true, sfx: true, shake: true, haptics: true, auto: true };
 
 export function loadSave(): Save {
   try {

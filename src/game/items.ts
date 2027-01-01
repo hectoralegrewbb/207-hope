@@ -36,6 +36,8 @@ export type Items = {
   strike: (w: World, x: number, y: number, r: number, damage: number) => boolean;
   /** Lo que deja un robot al caer. */
   spill: (f: Foe) => void;
+  /** Un puñado de balas, desde un punto. */
+  pour: (x: number, y: number, n: number) => void;
   step: (w: World, dt: number) => void;
 };
 
@@ -146,8 +148,17 @@ export function createItems(plan: LevelPlan, land: Land): Items {
     }
   }
 
+  function pour(x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++) {
+      const body = createBody(x, y, 3, 3);
+      Object.assign(body, { vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 110, drop: 0 });
+      rounds.push({ body, age: 0, called: false, spin: Math.random() * 4 });
+    }
+    if (rounds.length > MAX_ROUNDS) rounds.splice(0, rounds.length - MAX_ROUNDS);
+  }
+
   return {
-    crates, list, rounds,
+    crates, list, rounds, pour,
     strike(w, x, y, r, damage) {
       const c = crates.find(({ rect }) => x + r > rect.x && x - r < rect.x + rect.w && y + r > rect.y && y - r < rect.y + rect.h);
       if (!c) return false;
@@ -159,12 +170,7 @@ export function createItems(plan: LevelPlan, land: Land): Items {
     },
     spill({ kind, body: at }) {
       const y = at.y - at.h / 2;
-      for (let i = 0; i < (ROUNDS_OF[kind] ?? 0); i++) {
-        const body = createBody(at.x, y, 3, 3);
-        Object.assign(body, { vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 110, drop: 0 });
-        rounds.push({ body, age: 0, called: false, spin: Math.random() * 4 });
-      }
-      if (rounds.length > MAX_ROUNDS) rounds.splice(0, rounds.length - MAX_ROUNDS);
+      pour(at.x, y, ROUNDS_OF[kind] ?? 0);
       const mode = CORE_OF[kind];
       const n = broken.get(kind) ?? 0;
       broken.set(kind, n + 1);

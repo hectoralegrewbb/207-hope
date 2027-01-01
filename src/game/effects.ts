@@ -17,7 +17,7 @@ type Ring = { x: number; y: number; r: number; age: number; life: number; ink: s
 type Puff = { x: number; y: number; vx: number; vy: number; age: number; life: number; r: number; ink: string };
 
 const SHARD_LIFE = 1.5;
-const MAX = { shards: 90, sparks: 120, puffs: 90 };
+const MAX = { shards: 90, sparks: 150, puffs: 90 };
 const GLINT = 0.055;
 const BLOW: Record<BoomSize, { sparks: number; speed: number; light: number; ring: number }> = {
   small: { sparks: 9, speed: 190, light: 88, ring: 20 },

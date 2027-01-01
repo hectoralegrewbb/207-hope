@@ -147,6 +147,50 @@ export const sfx = {
     tone(96, 0.2, { type: "sine", gain: 0.16, slide: -50 });
     noise(0.14, { gain: 0.13, freq: 500, sweep: -300, type: "lowpass" });
   },
+  // ---------- la zona ----------
+  /** Una baliza que se despierta. */
+  beacon() {
+    tone(62, 1.1, { type: "sawtooth", gain: 0.05, slide: 46, filter: 520, attack: 0.1, echo: 0.4 });
+    tone(930, 0.5, { type: "p25", gain: 0.018, slide: 320, at: 0.3, filter: 2600, echo: 0.5 });
+  },
+  /** Está llamando: sube, y cuando termina cae uno. */
+  call() {
+    tone(180, 0.95, { type: "p50", gain: 0.035, slide: 560, filter: 1700, attack: 0.05, echo: 0.3 });
+    noise(0.95, { gain: 0.05, freq: 500, sweep: 1900, type: "bandpass", q: 1.6, attack: 0.3 });
+  },
+  /** Otra que se clava, en algún lugar de la ciudad. */
+  fallen() {
+    tone(vary(74, 300), 0.5, { type: "sine", gain: 0.16, slide: -40, echo: 0.3 });
+    noise(0.5, { gain: 0.11, freq: 240, sweep: -170, type: "lowpass", brown: true, echo: 0.4 });
+  },
+  lamp(on: boolean) {
+    noise(0.025, { gain: 0.07, freq: on ? 2600 : 1100, type: "bandpass", q: 3 });
+    tone(on ? 620 : 210, on ? 0.22 : 0.3, { type: on ? "triangle" : "p50", gain: on ? 0.028 : 0.03, slide: on ? 130 : -150, filter: 2400, echo: 0.3 });
+  },
+  /** Le da la mano a uno que estaba en el piso. */
+  help() {
+    noise(0.07, { gain: 0.09, freq: 520, type: "bandpass", q: 1.6 });
+    [0, 2, 3].forEach((i, k) => tone(chordTone(i, 4), 0.26, { type: "triangle", gain: 0.05, at: 0.05 + k * 0.08, attack: 0.01, echo: 0.4 }));
+  },
+  mateHurt(down: boolean) {
+    noise(0.1, { gain: 0.07, freq: 620, sweep: -360, type: "lowpass" });
+    if (down) tone(190, 0.3, { type: "p25", gain: 0.035, slide: -90, filter: 1200 });
+  },
+  /** Los rifles de los compañeros: se oyen atrás de los de Gary, y menos cuanto más lejos. */
+  squad(far: number) {
+    const near = Math.max(0.15, 1 - far / 260);
+    noise(0.04, { gain: 0.055 * near, freq: vary(1250, 260), type: "bandpass", q: 0.7 });
+    noise(0.07, { gain: 0.04 * near, freq: 300, type: "lowpass", brown: true });
+  },
+  splash() {
+    noise(0.5, { gain: 0.16, freq: 900, sweep: -600, type: "bandpass", q: 0.6, echo: 0.25 });
+    noise(0.3, { gain: 0.12, freq: 260, type: "lowpass", brown: true });
+  },
+  /** Se cierra el cielo: un rugido que no termina de llegar. */
+  hush() {
+    noise(5.5, { gain: 0.16, freq: 70, sweep: 120, type: "lowpass", brown: true, attack: 2.4 });
+    tone(41, 5, { type: "sine", gain: 0.13, slide: 14, attack: 1.8 });
+  },
   // ---------- alrededor ----------
   blast(near: boolean) {
     noise(0.8, { gain: near ? 0.3 : 0.12, freq: 260, sweep: -200, type: "lowpass", brown: true, echo: 0.25 });

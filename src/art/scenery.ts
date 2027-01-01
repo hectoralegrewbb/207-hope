@@ -1,6 +1,7 @@
 import { dot, fade, rand, type G } from "@/core/draw";
 import { keptCanvas } from "@/core/keptCanvas";
 import { PAL } from "@/core/palette";
+import { paintSpans } from "@/art/bridgeArt";
 import { drawRubble } from "@/art/fleet";
 import { paintRoom } from "@/art/roomArt";
 import { paintBlock, paintDecor, paintLedge } from "@/art/streetArt";
@@ -16,8 +17,8 @@ const SPILL = 60;
 
 export type Scenery = {
   draw: (g: G, camX: number, camY: number, viewW: number) => void;
-  /** Hornea el próximo tramo que falta. Devuelve cuánto va, de 0 a 1: sirve para la pantalla de carga. */
-  warm: () => number;
+  /** Hornea el próximo tramo que falta entre `from` y `to`. Devuelve cuánto va, de 0 a 1: sirve para la pantalla de carga. */
+  warm: (from?: number, to?: number) => number;
 };
 
 export function createScenery(plan: LevelPlan): Scenery {
@@ -41,11 +42,14 @@ export function createScenery(plan: LevelPlan): Scenery {
     g.restore();
     g.globalCompositeOperation = "source-over";
     plan.rooms.filter((r) => near(r.x, r.w)).forEach((r) => paintRoom(g, r));
+    if (plan.spans) paintSpans(g, plan.spans, plan.ground, x0 - 2, x0 + CHUNK + 2);
     for (let x = Math.floor((x0 - SPILL) / 97) * 97; x < x0 + CHUNK + SPILL; x += 97) {
       const at = x + rand(x) * 50;
-      if (rand(x * 1.3) > 0.35 && !plan.rooms.some((r) => at > r.x - 50 && at < r.x + r.w)) drawRubble(g, Math.round(at), plan.ground, 24 + rand(x * 3) * 30, x);
+      // los escombros, donde hay calle
+      if (rand(x * 1.3) > 0.35 && (plan.water === undefined || plan.blocks.some((b) => b.made === "street" && at > b.x && at + 40 < b.x + b.w)) && !plan.rooms.some((r) => at > r.x - 50 && at < r.x + r.w)) drawRubble(g, Math.round(at), plan.ground, 24 + rand(x * 3) * 30, x);
     }
-    plan.decor.filter((d) => near(d.x - 50, 100)).forEach((d) => paintDecor(g, d));
+    // los más altos, atrás
+    plan.decor.filter((d) => near(d.x - 50, 100)).sort((a, b) => Number(b.kind === "obelisk" || b.kind === "tree") - Number(a.kind === "obelisk" || a.kind === "tree")).forEach((d) => paintDecor(g, d));
     plan.ledges.filter((l) => near(l.x, l.w)).forEach((l) => paintLedge(g, l));
     plan.blocks.filter((b) => near(b.x, b.w)).forEach((b) => paintBlock(g, b));
     return c;
@@ -62,10 +66,11 @@ export function createScenery(plan: LevelPlan): Scenery {
       const below = plan.h - camY;
       if (below < 400) dot(g, 0, below, PAL.void, viewW, 400);
     },
-    warm() {
-      const next = chunks.findIndex((c) => !c);
-      if (next >= 0) chunk(next);
-      return chunks.filter(Boolean).length / total;
+    warm(from = 0, to = plan.w) {
+      const asked = chunks.map((_, i) => i).filter((i) => (i + 1) * CHUNK > from && i * CHUNK < to);
+      const next = asked.find((i) => !chunks[i]);
+      if (next !== undefined) chunk(next);
+      return asked.filter((i) => chunks[i]).length / asked.length;
     },
   };
 }

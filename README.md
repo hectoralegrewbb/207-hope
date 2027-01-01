@@ -12,8 +12,8 @@ npm run dev        # http://localhost:8080
 ```
 
 - `npm run build` deja la versión estática en `dist/`, y `npm run build:docs`, en `docs/` para GitHub Pages.
-- `npm run probar` juega el nivel solo, sin dibujarlo, y dice si se puede terminar y dónde se cae más. `npm run probar -- 30 3`: treinta partidas desde el refugio 3.
-- Atajos en la dirección: `?refugio=5` arranca desde ese refugio (el 5 es el jefe) y `?tactil` fuerza los botones del celular.
+- `npm run probar` juega todos los niveles solo, sin dibujarlos, y dice si se pueden terminar y dónde se cae más. `npm run probar -- 30 2`: treinta partidas del nivel 2. `npm run probar -- 30 5 3`: del nivel 5, desde el refugio 3.
+- Atajos en la dirección: `?nivel=3` arranca en ese nivel, `?nivel=3&refugio=2` desde ese refugio (en los niveles con balizas, con esa cantidad ya rotas) y `?tactil` fuerza los botones del celular.
 
 ## Controles
 
@@ -24,13 +24,27 @@ npm run dev        # http://localhost:8080
 | Rodar | Shift, L, V o Q | B, LB o LT | Flechas dobles |
 | Danger | X o J | X | Pistola (tira sola si hay uno en la línea; se apaga en Opciones) |
 | Danger Pitfer | C o K | RB o RT | Rifle |
-| Cargar o apoyar la cápsula | E o F | Y | Cápsula |
+| Levantar a un compañero, cargar o apoyar la cápsula | E o F | Y | Mano, o cápsula |
 | Pausa | Esc o P | Start | Arriba a la derecha |
 
 Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es agacharse; abajo y salto sobre una tabla, bajarse.
 
+## Niveles
+
+| | | Qué tiene |
+| --- | --- | --- |
+| 1 | El barrio | La pelea ya empezó. Tres balizas en línea; acá se aprende lo básico |
+| 2 | El puente | Está a pedazos y abajo hay agua. Bombardeo, escuderos y una baliza arriba de la torre |
+| 3 | La plaza | Tres balizas en cualquier orden, dos con campana |
+| 4 | La nave | Falta |
+| 5 | La avenida | Con la cápsula a cuestas, hasta el subte. Jefe: máquina de guerra |
+
+Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
+
 ## Cómo se juega
 
+- **Liberar una zona.** Las naves clavan balizas y por ellas bajan los robots. Al romper una, vuelven los faroles de ese tramo, sube la bandera del 207 y queda como refugio. Con la última, la zona queda libre. Las que tienen campana solo se abren cuando llaman; la perforante les entra siempre.
+- **El escuadrón.** Unos siguen a Gary y otros cuidan un lugar. Pelean solos, pegan poco y los robots también les tiran. Si uno cae, se lo levanta con la mano: vuelve a pelear y pasa diez balas.
 - **Esquivar.** Mientras rueda, a Gary le pasan los tiros; en el aire puede rodar una vez por salto. Agachado, los tiros derechos le pasan por arriba. Con la cápsula a cuestas también salta, se agacha y esquiva, con una zancada más corta.
 - **La cápsula.** A cuestas da luz, cura a Gary de a poco y ella también se recupera; pero pesa, y solo queda una mano libre, la de la Danger. Apoyada, Gary pelea suelto y con el rifle, pero los robots van por ella. A cuestas recibe los tiros que vienen de atrás.
 - **Danger:** pistola, balas sin límite, poco daño.
@@ -53,6 +67,7 @@ Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es 
 | Guardia | Camina hasta tenerte a tiro, junta una bola rosa y la larga derecho | Agacharse, saltar, rodar |
 | Escudero | Lo mismo, de a dos y atrás de una placa | Perforante, explosiva, pulso, de atrás o de arriba |
 | Vigía | Se pone arriba y tira para abajo | Tirar para arriba o correrse |
+| Baliza | No tira: llama robots del cielo | Darle hasta que se rompe; las minas también la lastiman |
 | Cargador | Engancha la cápsula apoyada y se la lleva | Romperlo antes de que salga de la pantalla |
 | Mina | Corre y explota; es baja | Agacharse para darle, saltarla o alejarse |
 | Máquina de guerra | Jefe: tiros derechos, pisotón con onda y morteros | Al ojo, cuando lo abre |
@@ -62,10 +77,14 @@ Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es 
 TypeScript, Vite y Canvas 2D, con el núcleo de Iluminary: la misma paleta, la luz en bandas, la fuente, la pantalla y el sonido por código.
 
 - `src/core/`: lo que no sabe de este juego. `input.ts` (teclado, joystick y táctil dicen lo mismo), `display.ts`, `lighting.ts`, `pixelArt.ts` (dibujos como matrices de letras, contorno y giro), `palette.ts` (**todo color sale de acá**), `font.ts`, `fx.ts`, `menu.ts` y `clay.ts` (figuras hechas con volúmenes, que se sombrean enteras y sin contorno).
-- `src/art/gary/`: Gary. `rig.ts` (el esqueleto), `clips.ts` (**las poses de cada movimiento**), `actor.ts` (elige qué está haciendo y pasa de una pose a otra), `body.ts` (ropa, casco y cabeza; los ojos no se ven nunca), `weapons.ts` y `view.ts`.
-- `src/art/`: el resto de los dibujos, sin reglas. `boom.ts` (explosiones), `pod.ts` (la cápsula), `robotArt.ts`, `walkerArt.ts`, `warSky.ts`, `streetArt.ts`, `roomArt.ts`, `scenery.ts` (hornea el fondo por tramos) y `town/` (los edificios de Iluminary).
-- `src/game/`: las reglas. `world.ts` (un paso del juego), `combat.ts` (disparar y quién lastima a quién), `gary.ts` (**movimiento y salto**), `capsule.ts`, `arsenal.ts` (**las armas, las balas y qué suelta cada robot**), `shots.ts`, `items.ts` (lo que se levanta), `barrage.ts` (lo que cae del cielo), `director.ts` (quién aparece y cuándo), `camera.ts`, `render.ts`, `hud.ts`, `touchPad.ts` y `game.ts` (pantallas y bucle). `world.ts` no dibuja la escena: por eso se puede probar sin navegador.
-- `src/game/foes/`: un archivo por robot. Para sumar uno: su archivo, su nombre en `FoeKind` y su renglón en `index.ts`.
-- `src/levels/`: los niveles son datos (`types.ts`). `avenue.ts` es el primero: calle, tablas, adornos, disparadores, emboscadas y refugios.
-- `src/game/texts.ts`: **todo lo que se lee.** Por ahora son botones, consejos y avisos; los diálogos los escribe Hector.
+- `src/art/gary/`: Gary. `rig.ts` (el esqueleto), `clips.ts` (**las poses de cada movimiento**), `actor.ts` (elige qué está haciendo y pasa de una pose a otra), `body.ts` (ropa y cabeza; los ojos no se ven nunca), `weapons.ts` y `view.ts`. El mismo cuerpo, con otra ropa, viste a los demás: `src/art/soldier.ts`.
+- `src/art/`: el resto de los dibujos, sin reglas. `warSky.ts` (el cielo y cuánto día queda), `farWar.ts` (los que pelean atrás), `skyline.ts`, `scenery.ts` (hornea el fondo por tramos), `streetArt.ts`, `cityArt.ts`, `bridgeArt.ts`, `roomArt.ts`, `town/` (los edificios de Iluminary), `boom.ts` (explosiones), `beaconArt.ts`, `robotArt.ts`, `walkerArt.ts` y `pod.ts` (la cápsula).
+- `src/game/`: las reglas.
+  - `world.ts` (un paso del juego), `combat.ts` (disparar y quién lastima a quién), `gary.ts` (**movimiento y salto**), `arsenal.ts` (**las armas, las balas y qué suelta cada robot**), `shots.ts`, `items.ts`, `director.ts` (quién aparece y cuándo), `barrage.ts` (lo que cae del cielo) y `camera.ts`.
+  - `front.ts` (balizas y faroles), `mates.ts` (**cómo pelean los compañeros**), `capsule.ts` y `pack.ts` (la cápsula y Gary), `fall.ts` (el final del nivel 3).
+  - `render.ts`, `frontView.ts`, `hud.ts`, `touchPad.ts` y `screens.ts` dibujan; `game.ts` une todo: pantallas, niveles y bucle. `world.ts` no dibuja la escena: por eso se puede probar sin navegador.
+- `src/game/foes/`: un archivo por robot. Para sumar uno: su archivo, su nombre en `RobotKind` y su renglón en `index.ts`.
+- `src/levels/`: los niveles son datos (`types.ts`). Se arman con las piezas de `yard.ts` y el orden está en `index.ts`. Para sumar uno: su archivo y su renglón ahí.
+- `src/scenes/`: lo que se mira y no se juega.
+- `src/game/texts.ts`: **todo lo que se lee.** Los diálogos los escribe Hector y van en `STORY`; los que hay ahora son provisorios.
 - `src/audio/`: efectos en `sfx.ts`; en `songs/`, tres temas prestados de Iluminary hasta que estén los propios. Para usar un archivo, `FILES` en `music.ts`.

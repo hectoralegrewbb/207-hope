@@ -19,6 +19,8 @@ export type Foe = {
   stun: number;
   /** Está apuntando o tirando: no lo hacen muchos a la vez. */
   busy: boolean;
+  /** Le apunta a un compañero, no a Gary ni a la cápsula. */
+  onMate?: boolean;
   gone: boolean;
   step: (w: World, dt: number) => void;
   /** Cuánto daño deja pasar. Si no está, todo. */
@@ -45,10 +47,12 @@ export type FoeMaker = (s: Spawn) => Foe;
 const TURN = { together: 2, gap: 0.55 };
 /**
  * Se turnan para tirar: pocos a la vez, nunca dos en el mismo instante, y los de a pie, de un solo lado por vez. Así siempre
- * hay para dónde esquivar. Si puede, se queda con el turno.
+ * hay para dónde esquivar. Si puede, se queda con el turno. Los que pelean con un compañero tienen turno aparte.
  */
-export function takeTurn(w: World, me: Foe): boolean {
-  const busy = w.foes.filter((f) => f.busy && !f.gone && !f.boss);
+export function takeTurn(w: World, me: Foe, onMate = false): boolean {
+  me.onMate = onMate;
+  const busy = w.foes.filter((f) => f.busy && !f.gone && !f.boss && !!f.onMate === onMate);
+  if (onMate) return busy.length < TURN.together;
   if (busy.length >= TURN.together || w.t - w.lastAim < TURN.gap) return false;
   const sideOf = (f: Foe) => Math.sign(f.body.x - w.gary.body.x);
   if (me.kind !== "drone" && busy.some((f) => f.kind !== "drone" && sideOf(f) !== sideOf(me))) return false;

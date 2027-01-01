@@ -2,6 +2,8 @@ import { dot, rand, type G } from "@/core/draw";
 import { PAL } from "@/core/palette";
 import { bake, type Sprite } from "@/core/pixelArt";
 import { avenueArt } from "@/art/avenueArt";
+import { paintDeck, paintGirder } from "@/art/bridgeArt";
+import { cityArt, isCity } from "@/art/cityArt";
 import { bar, box, disc, forge, type Metal } from "@/art/forge";
 import { shots } from "@/art/wear";
 import { drawText } from "@/core/font";
@@ -127,11 +129,23 @@ function barricade(g: G, b: Block) {
   dot(g, b.x + b.w * 0.3, b.y + 3, PAL.line, 4, 2);
 }
 
-const BLOCKS = { street, concrete, rubble, wall, barricade };
+/** Las gradas de la plaza: piedra clara, con el borde gastado. */
+function steps(g: G, b: Block) {
+  dot(g, b.x, b.y, PAL.void, b.w, b.h);
+  dot(g, b.x + 1, b.y + 1, PAL.creamDark, b.w - 2, b.h - 1);
+  dot(g, b.x + 1, b.y + 1, PAL.cream, b.w - 2, 2);
+  dot(g, b.x + b.w - 3, b.y + 3, PAL.stoneLight, 2, b.h - 3);
+  for (let x = 11; x < b.w - 4; x += 19) dot(g, b.x + x, b.y + 1, PAL.stoneLight, 1, b.h - 1);
+  for (let i = 0; i < b.w / 9; i++) dot(g, b.x + 2 + rand(i * 3 + b.x) * (b.w - 8), b.y + 3 + rand(i * 5 + b.x) * Math.max(0, b.h - 5), PAL.stoneLight, 1 + rand(i) * 4, 1);
+  for (let i = 0; i < b.w / 30; i++) dot(g, b.x + rand(i * 7 + b.x) * (b.w - 5), b.y, PAL.void, 2 + rand(i) * 4, 2);
+}
+
+const BLOCKS = { street, concrete, rubble, wall, barricade, steps, deck: paintDeck };
 export const paintBlock = (g: G, b: Block) => BLOCKS[b.made](g, b);
 
 export function paintLedge(g: G, l: Ledge) {
   if (l.made === "none") return;
+  if (l.made === "girder") return paintGirder(g, l.x, l.y, l.w);
   if (l.made === "plank") {
     dot(g, l.x - 1, l.y - 1, PAL.void, l.w + 2, 6);
     dot(g, l.x, l.y, PAL.wood, l.w, 4);
@@ -250,7 +264,7 @@ const OWN: Partial<Record<DecorKind, () => Sprite>> = { truck, grave, flag, fall
 const ready = new Map<DecorKind, Sprite>();
 export function decorArt(kind: DecorKind): Sprite {
   let s = ready.get(kind);
-  if (!s) ready.set(kind, (s = OWN[kind] ? OWN[kind]!() : avenueArt(kind as Parameters<typeof avenueArt>[0])));
+  if (!s) ready.set(kind, (s = OWN[kind] ? OWN[kind]!() : isCity(kind) ? cityArt(kind) : avenueArt(kind as Parameters<typeof avenueArt>[0])));
   return s;
 }
 /** `x` es el centro e `y`, el piso. */

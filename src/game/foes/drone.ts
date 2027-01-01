@@ -58,7 +58,7 @@ export function createDrone(s: Spawn): Foe {
         body.vy += clamp((to.y - body.y) * 5, -130, 130) * dt * 2.4;
         body.vx *= Math.exp(-2.4 * dt);
         body.vy *= Math.exp(-2.6 * dt);
-        if (cool <= 0 && Math.abs(aim.x - body.x) < 9 && body.y < aim.y - aim.h - 14 && onScreen(w, body.x) && takeTurn(w, foe)) {
+        if (cool <= 0 && Math.abs(aim.x - body.x) < 9 && body.y < aim.y - aim.h - 14 && onScreen(w, body.x) && takeTurn(w, foe, aim.mate)) {
           aiming = AIM;
           foe.busy = true;
           w.audio.charge();

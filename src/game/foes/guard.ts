@@ -2,7 +2,7 @@ import { ball, dot, goTo, rand, type G } from "@/core/draw";
 import { PAL } from "@/core/palette";
 import { CANNON_STEPS, GUARD_ANCHOR, cannonArt, flashOf, guardBody, plateArt } from "@/art/robotArt";
 import { keptCanvas } from "@/core/keptCanvas";
-import { createBody, midY, moveBody } from "@/game/body";
+import { createBody, floorAt, midY, moveBody } from "@/game/body";
 import { onScreen, takeTurn, type Foe, type Hit } from "@/game/foes/foe";
 import { targetOf } from "@/game/foes/target";
 import type { World } from "@/game/world";
@@ -62,7 +62,7 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
         const crowd = w.foes.some((f) => f !== foe && !f.gone && f.kind !== "drone" && f.kind !== "hauler" && Math.sign(f.body.x - body.x) === dir && Math.abs(f.body.x - body.x) < 17 && Math.abs(f.body.y - body.y) < 20);
         if (far && !crowd && dist > 12) goal = dir * style.walk;
         else if (dist < 24 && !aim.boxed) goal = -dir * style.walk * 0.7;
-        if (cool <= 0 && (level || above) && dist < style.far && body.grounded && onScreen(w, body.x) && takeTurn(w, foe)) {
+        if (cool <= 0 && (level || above) && dist < style.far && body.grounded && onScreen(w, body.x) && takeTurn(w, foe, aim.mate)) {
           up = above && !level;
           go("aim");
           w.audio.charge();
@@ -86,8 +86,10 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
         go("walk");
       }
       if (phase === "walk") guard = goTo(guard, 1, dt * 4);
+      // al agua no se tira
+      if (goal && w.plan.water !== undefined && body.grounded && !floorAt(w.land, body.x + Math.sign(goal) * 10, body.y)) goal = body.vx = 0;
       body.vx = goTo(body.vx, goal, 420 * dt);
-      // no se cae solo, y los cascotes los sube saltando
+      // los cascotes los sube saltando
       if (body.wall && body.grounded && phase === "walk" && goal) body.vy = -190;
       const was = body.x;
       moveBody(body, w.land, dt);

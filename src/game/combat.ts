@@ -25,6 +25,7 @@ const PACKED_W = 12;
 export type Combat = {
   shoot: (c: Command, dt: number) => void;
   stepShots: (dt: number) => void;
+  hitGary: (amount: number, x: number) => void;
   hitCapsule: (amount: number, x: number, y: number) => void;
   /** Se rompió: explota, suelta lo suyo y cuenta. */
   fell: (f: Foe) => void;
@@ -64,10 +65,10 @@ export function createCombat(w: World, setDown: () => void): Combat {
 
   function fell(f: Foe) {
     f.gone = true;
-    w.stats.robots++;
+    if (f.kind !== "beacon") w.stats.robots++;
     const pic = f.picture();
-    const big = !!f.boss;
-    if (pic && !big) effects.shatter(pic, f.body.x - pic.width / 2, f.body.y - pic.height, f.body.vx * 0.4);
+    const big = !!f.boss || f.kind === "beacon";
+    if (pic && !f.boss) effects.shatter(pic, f.body.x - pic.width / 2, f.body.y - pic.height, f.body.vx * 0.4);
     effects.boom(f.body.x, midY(f.body), big ? "big" : f.kind === "mine" ? "mid" : "small");
     effects.fx.hitstop(big ? 0.25 : 0.045);
     effects.fx.shake(big ? 1 : 0.3);
@@ -76,19 +77,21 @@ export function createCombat(w: World, setDown: () => void): Combat {
     f.onEnd?.(w);
   }
 
-  function hitFoe(f: Foe, hit: Hit) {
+  /** `quiet`: los tiros de los compañeros no suenan ni destellan al pegar. Así, lo que se nota es lo que pega Gary. */
+  function hitFoe(f: Foe, hit: Hit, quiet = false) {
     const damage = f.soak ? f.soak(hit) : hit.damage;
     if (damage <= 0) {
-      audio.ricochet();
+      if (!quiet) audio.ricochet();
       effects.fx.burst(hit.x, hit.y, PAL.gold, 3, 110);
       return;
     }
     f.health -= damage;
-    f.flash = 0.07;
+    if (!quiet) f.flash = 0.07;
     const glances = damage < hit.damage * 0.5;
-    effects.sparks(hit.x, hit.y, Math.sign(hit.dx), damage >= 4 ? 7 : 3, glances ? PAL.metalLight : PAL.gold);
+    effects.sparks(hit.x, hit.y, Math.sign(hit.dx), quiet ? 1 : damage >= 4 ? 7 : 3, glances ? PAL.metalLight : PAL.gold);
     if (!f.boss) f.body.vx += Math.sign(hit.dx) * Math.min(60, damage * 14);
     if (f.health <= 0) fell(f);
+    else if (quiet) return;
     else if (glances) audio.ricochet();
     else audio.hitMetal();
   }
@@ -202,11 +205,11 @@ export function createCombat(w: World, setDown: () => void): Combat {
       if (f.gone || s.through.has(f) || !touches(f.body, s.x, s.y, s.r)) continue;
       if (s.kind === "pulse") { pulse(s.x, s.y); return true; }
       s.through.add(f);
-      hitFoe(f, { damage: s.damage, kind: s.kind as Gun["kind"], x: s.x, y: s.y, dx: s.vx, dy: Math.abs(s.vy) > Math.abs(s.vx) ? s.vy : 0 });
+      hitFoe(f, { damage: s.damage, kind: s.kind as Gun["kind"], x: s.x, y: s.y, dx: s.vx, dy: Math.abs(s.vy) > Math.abs(s.vx) ? s.vy : 0 }, s.kind === "squad");
       if (s.kind === "blast") shell(s.x, s.y);
       if (s.kind !== "pierce") return true;
     }
-    if (!w.items.strike(w, s.x, s.y, s.r, s.damage)) return false;
+    if (s.kind === "squad" || !w.items.strike(w, s.x, s.y, s.r, s.damage)) return false;
     burstAt(s);
     return s.kind !== "pierce";
   }
@@ -224,6 +227,11 @@ export function createCombat(w: World, setDown: () => void): Combat {
     }
     if (!isSafe(gary) && touches(hurtBox(gary), s.x, s.y, s.r)) {
       hitGary(s.damage, s.x - s.vx);
+      return true;
+    }
+    const mate = w.squad.at(s.x, s.y, s.r);
+    if (mate) {
+      w.squad.hurt(w, mate, s.x - s.vx);
       return true;
     }
     const carried = capsule.state === "carried";
@@ -245,9 +253,10 @@ export function createCombat(w: World, setDown: () => void): Combat {
   // ---------- lo que alcanza a todos ----------
 
   const under = (b: Body, x: number, reach: number) => Math.abs(b.x - x) < reach + b.w / 2;
+  const mates = (hit: (b: Body) => boolean, x: number) => { for (const m of w.squad.list) if (hit(m.body)) w.squad.hurt(w, m, x); };
 
   return {
-    shoot, hitCapsule, fell,
+    shoot, hitGary, hitCapsule, fell,
     stepShots: (dt) => shots.step(dt, shotHits, (s) => void burstAt(s), prey),
     blast(x, y, radius, power) {
       effects.boom(x, y, "mid");
@@ -257,16 +266,19 @@ export function createCombat(w: World, setDown: () => void): Combat {
       if (!safe && touches(hurtBox(gary), x, y, radius)) hitGary(power, x);
       if ((exposed(capsule) || (capsule.state === "carried" && !safe)) && touches(capsule.body, x, y, radius)) hitCapsule(WEAR.blast, capsule.body.x, midY(capsule.body));
       for (const f of [...w.foes]) if (!f.gone && touches(f.body, x, y, radius)) hitFoe(f, { damage: BLAST_TO_FOES, kind: "blast", x: f.body.x, y: midY(f.body), dx: f.body.x - x, dy: 0 });
+      mates((b) => touches(b, x, y, radius), x);
       breakCrates(x, y, radius);
     },
     crush(x, ground, reach, hard) {
       if (under(hurtBox(gary), x, reach) && gary.body.y > ground - 8) hitGary(1, x);
       if (exposed(capsule) && under(capsule.body, x, reach) && capsule.body.y > ground - 10) hitCapsule(hard ? WEAR.slam : WEAR.step, capsule.body.x, midY(capsule.body));
+      mates((b) => under(b, x, reach) && b.y > ground - 8, x);
     },
     scorch(x, half) {
       if (under(hurtBox(gary), x, half - 2)) hitGary(1, x);
-      if (capsule.state !== "waiting" && !(capsule.state === "carried" && isSafe(gary)) && under(capsule.body, x, half - 4)) hitCapsule(WEAR.ray, capsule.body.x, midY(capsule.body));
-      for (const f of [...w.foes]) if (!f.gone && !f.boss && under(f.body, x, half)) hitFoe(f, { damage: 9, kind: "blast", x: f.body.x, y: midY(f.body), dx: 0, dy: 1 });
+      mates((b) => under(b, x, half - 2), x);
+      if ((exposed(capsule) || (capsule.state === "carried" && !isSafe(gary))) && under(capsule.body, x, half - 4)) hitCapsule(WEAR.ray, capsule.body.x, midY(capsule.body));
+      for (const f of [...w.foes]) if (!f.gone && !f.boss && f.kind !== "beacon" && under(f.body, x, half)) hitFoe(f, { damage: 9, kind: "blast", x: f.body.x, y: midY(f.body), dx: 0, dy: 1 });
     },
   };
 }

@@ -20,7 +20,9 @@ export type Shot = {
   life: number;
   age: number;
   damage: number;
-  kind: ShotKind | "orb";
+  /** `orb`: los de ellos. `squad`: los de los compañeros. */
+  kind: ShotKind | "orb" | "squad";
+  /** De este lado: de Gary o de un compañero. */
   mine: boolean;
   /** Por dónde vino, para la estela de las que doblan. */
   trail: Vec[];
@@ -39,12 +41,16 @@ const RADIUS: Record<ShotKind, number> = { pistol: 1.5, burst: 1.5, pierce: 3, s
 const SEEK = { turn: 11, trail: 7 };
 /** Más chica que el dibujo: rozarla no cuenta. */
 const ORB = { r: 2, life: 4 };
+/** Los compañeros pegan poco: ayudan, no juegan por uno. */
+const SQUAD = { r: 1.5, life: 0.52, damage: 0.45 };
 
 export type Shots = {
   list: Shot[];
   fire: (gun: Gun, x: number, y: number, dx: number, dy: number) => void;
   /** El tiro de un robot. */
   orb: (x: number, y: number, vx: number, vy: number) => void;
+  /** El tiro de un compañero. */
+  squad: (x: number, y: number, vx: number, vy: number) => void;
   /** `hit` dice si el tiro se termina ahí; `over`, que se le acabó el alcance; `prey`, a quién persigue la guiada. */
   step: (dt: number, hit: (s: Shot) => boolean, over: (s: Shot) => void, prey: (s: Shot) => Vec | null) => void;
   draw: (g: G, camX: number, camY: number, t: number) => void;
@@ -52,8 +58,8 @@ export type Shots = {
   clear: () => void;
 };
 
-const tintOf = (s: Shot): Tint => (!s.mine ? "rose" : s.kind === "pistol" ? "gold" : RIFLE[s.kind as keyof typeof RIFLE].tint);
-const GLOW: Record<Shot["kind"], number> = { pistol: 20, burst: 20, pierce: 38, spread: 18, seek: 28, blast: 40, pulse: 46, orb: 30 };
+const tintOf = (s: Shot): Tint => (!s.mine ? "rose" : s.kind === "pistol" || s.kind === "squad" ? "gold" : RIFLE[s.kind as keyof typeof RIFLE].tint);
+const GLOW: Record<Shot["kind"], number> = { pistol: 20, burst: 20, pierce: 38, spread: 18, seek: 28, blast: 40, pulse: 46, orb: 30, squad: 13 };
 
 export function createShots(): Shots {
   const list: Shot[] = [];
@@ -83,6 +89,7 @@ export function createShots(): Shots {
       }
     },
     orb: (x, y, vx, vy) => add({ x, y, vx, vy, r: ORB.r, life: ORB.life, damage: 1, kind: "orb", mine: false }),
+    squad: (x, y, vx, vy) => add({ x, y, vx, vy, r: SQUAD.r, life: SQUAD.life, damage: SQUAD.damage, kind: "squad", mine: true }),
     step(dt, hit, over, prey) {
       // un tiro puede borrar a otros (el pulso): se recorre una copia
       for (const s of [...list]) {
@@ -128,6 +135,10 @@ export function createShots(): Shots {
           ball(g, x, y, 3.6 + beat, PAL.roseDark);
           ball(g, x, y, 2.6 + beat, PAL.rose);
           ball(g, x, y, 1.2, PAL.bone);
+        } else if (s.kind === "squad") {
+          // van para cualquier lado: un trazo fino a lo largo
+          const v = Math.hypot(s.vx, s.vy);
+          for (let i = 0; i < 7; i++) dot(g, x - (s.vx / v) * i, y - (s.vy / v) * i, i < 3 ? PAL.emberHot : PAL.goldDark);
         } else if (s.kind === "pistol") { streak(0, 9, 2, PAL.gold); streak(0, 5, 2, PAL.emberHot); }
         else if (s.kind === "burst") { streak(0, 13, 2, base); streak(0, 9, 2, light); streak(0, 5, 2, white); }
         else if (s.kind === "spread") { dot(g, x - 1, y - 1, PAL.gold, 3, 3); dot(g, x, y, PAL.emberHot, 2, 2); }

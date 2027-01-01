@@ -1,0 +1,19 @@
+import { AVENUE } from "@/levels/avenue";
+import { BARRIO } from "@/levels/barrio";
+import { PLAZA } from "@/levels/plaza";
+import { PUENTE } from "@/levels/puente";
+import type { LevelPlan } from "@/levels/types";
+
+/** La campaña, en orden. Sin `plan`, todavía falta hacerlo: se ve en la lista, pero no se entra. */
+export type Chapter = { name: string; plan?: LevelPlan };
+
+export const CAMPAIGN: Chapter[] = [
+  { name: BARRIO.name, plan: BARRIO },
+  { name: PUENTE.name, plan: PUENTE },
+  { name: PLAZA.name, plan: PLAZA },
+  { name: "La nave" },
+  { name: AVENUE.name, plan: AVENUE },
+];
+
+/** El próximo nivel que ya se puede jugar, o -1. */
+export const nextPlayable = (from: number) => CAMPAIGN.findIndex((c, i) => i > from && !!c.plan);

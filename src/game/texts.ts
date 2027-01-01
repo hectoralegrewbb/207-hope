@@ -1,13 +1,14 @@
 import type { RifleMode } from "@/game/arsenal";
 
-/**
- * Todo lo que se lee en el juego. Son solo botones, avisos y nombres: los diálogos y la historia los escribe Hector, y
- * van en STORY cuando estén.
- */
+/** Todo lo que se lee en el juego. Son botones, avisos y nombres; los diálogos los escribe Hector y van en STORY. */
 
 export const WORDS = {
   title: ["207", "HOPE"],
-  menu: { play: "Jugar", resume: "Continuar", restart: "Empezar de nuevo", options: "Opciones", back: "Volver", keepOn: "Seguir", retry: "Volver al refugio", quit: "Salir al inicio", again: "Jugar de nuevo" },
+  who: "Gary · Escuadrón 207",
+  level: "Nivel",
+  menu: { play: "Jugar", resume: "Continuar", levels: "Niveles", options: "Opciones", back: "Volver", keepOn: "Seguir", retry: "Volver al refugio", restart: "Empezar el nivel", quit: "Salir al inicio", again: "Jugar de nuevo", next: "Siguiente" },
+  /** Un nivel que todavía no está hecho. */
+  missing: "Falta",
   options: { music: "Música", sfx: "Efectos", shake: "Temblor", haptics: "Vibración", auto: "Pistola sola", on: "Sí", off: "No" },
   weapons: { pistol: "Danger", rifle: "Danger Pitfer" },
   paused: "Pausa",
@@ -37,17 +38,23 @@ export const NOTICES = {
   leash: "No la dejes sola",
   refuge: "Refugio",
   rescued: "A salvo",
+  beacon: "Una menos",
+  free: "¡Zona libre!",
+  retreat: "¡Al subte!",
 };
 
 export const BOSSES: Record<string, string> = { walker: "Máquina de guerra" };
 
 /** Consejos: con teclas y con el dedo. Se muestran una vez, en el lugar donde hacen falta. */
 export const TIPS: Record<string, { keys: string; touch: string }> = {
-  move: { keys: "Flechas o WASD: moverte", touch: "Arrastrá el dedo a la izquierda para moverte" },
+  first: { keys: "X o J: Danger. Arriba: tirás para arriba. Abajo, en el aire: para abajo", touch: "Arrastrá a la izquierda para moverte. La Danger tira sola si hay uno en la línea" },
+  beacon: { keys: "Las balizas llaman robots. Rompelas todas para liberar la zona", touch: "Las balizas llaman robots. Rompelas todas para liberar la zona" },
+  mate: { keys: "E o F: levantar a un compañero. Vuelve a pelear y te pasa balas", touch: "Botón de la mano: levantar a un compañero. Vuelve a pelear y te pasa balas" },
+  water: { keys: "Saltá los huecos. Si te caés, el agua golpea", touch: "Saltá los huecos. Si te caés, el agua golpea" },
+  climb: { keys: "Está arriba de la torre: subí por las plataformas", touch: "Está arriba de la torre: subí por las plataformas" },
+  dome: { keys: "Esta tiene campana: pegale cuando llama, o con la perforante", touch: "Esta tiene campana: pegale cuando llama, o con la perforante" },
   jump: { keys: "Espacio o Z: saltar. Mantené para saltar más", touch: "Flecha: saltar. Mantené para saltar más" },
-  shoot: { keys: "X o J: Danger. Arriba: tirás para arriba. Abajo, en el aire: para abajo", touch: "La Danger tira sola si hay uno en la línea. Palanca arriba o, en el aire, abajo" },
   dodge: { keys: "Shift o L: rodar entre los tiros. Abajo: agacharte y que pasen por arriba", touch: "Flechas dobles: rodar entre los tiros. Palanca abajo: agacharte y que pasen por arriba" },
-  carry: { keys: "E o F: cargar la cápsula", touch: "Botón de la cápsula: cargarla" },
   drop: { keys: "Encima te cura, pero pesa. E: apoyarla para pelear", touch: "Encima te cura, pero pesa. El mismo botón la apoya para pelear" },
   rifle: { keys: "C o K: Danger Pitfer. Las balas salen de los robots, hasta 100", touch: "Danger Pitfer: las balas salen de los robots, hasta 100" },
   core: { keys: "Algunos sueltan su núcleo: la bala del rifle cambia", touch: "Algunos sueltan su núcleo: la bala del rifle cambia" },
@@ -59,7 +66,15 @@ export const TIPS: Record<string, { keys: string; touch: string }> = {
   boss: { keys: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto", touch: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto" },
 };
 
-/** Al empezar: dónde y quién. */
-export const CARD = { place: "La avenida", who: "Gary · Escuadrón 207" };
+/** El resumen al terminar un nivel. */
+export const SUMMARY = {
+  free: "Zona libre", arrived: "Llegaron al subte", next: "Continuará", mission: "Próxima misión",
+  /** Después de la misión: el nivel que sigue todavía no está. */
+  pending: "Falta hacerla. Lo que viene después ya se juega",
+  time: "Tiempo", robots: "Robots", hits: "Golpes a la cápsula", helped: "Levantados",
+};
 
-export const ENDING = { done: "Llegaron al subte", next: "Continuará", time: "Tiempo", robots: "Robots", hits: "Golpes a la cápsula" };
+/** La historia. Provisorio: son las palabras con las que Hector contó la misión, hasta que escriba los diálogos. */
+export const STORY = {
+  mission: ["Hay algo que puede ayudarnos a superar la oscuridad.", "Está en una de las naves enemigas.", "Hay que rescatarlo."],
+};

@@ -7,7 +7,7 @@ import { weaponIcon } from "@/art/gary/weapons";
 import { RIFLE } from "@/game/arsenal";
 import type { World } from "@/game/world";
 
-/** Los botones del teléfono: salto, pistola, rodar, rifle y cápsula. Son grandes y se ve a través. */
+/** Los botones del teléfono: salto, pistola, rodar, rifle y las manos (la cápsula o un compañero). Son grandes y se ve a través. */
 
 type Pad = { zones: Zone[]; stickArea: Rect; buttons: Record<"jump" | "pistol" | "roll" | "rifle" | "carry", Rect> };
 
@@ -61,6 +61,8 @@ function disc(g: G, cx: number, cy: number, r: number, c: string, ring = false) 
 const ARROW = ["....w....", "...www...", "..wwwww..", ".wwwwwww.", "wwwwwwwww", "...www...", "...www...", "...www..."];
 const DODGE = ["w..w...", ".w..w..", "..w..w.", ".w..w..", "w..w..."];
 const POD = [".MMMMMM.", "MMMMMMMM", "MrrrrrrM", "MrryyrrM", "MryYYyrM", "MryYYyrM", "MrryyrrM", "MrrrrrrM", "MMMMMMMM"];
+/** Una mano que levanta. */
+const HAND = ["...w.w...", ".w.w.w.w.", ".w.w.w.w.", ".wwwwwww.", "wwwwwwww.", ".wwwwwww.", "..wwwww..", "..YYYYY..", "..yyyyy.."];
 const icons = new Map<string, Sprite>();
 const icon = (key: string, rows: string[], colors: Record<string, string>) => {
   let s = icons.get(key);
@@ -93,8 +95,14 @@ export function drawPad(g: G, pad: Pad, stick: Stick, held: (a: Action) => boole
   knob("pistol", [PAL.oliveDark, PAL.olive], PAL.line, pistol, size(pad.buttons.pistol, pistol.width));
   const rifle = weaponIcon("rifle", gun.tint, gary.ammo);
   knob("rifle", [PAL.sparkDark, PAL.spark], ready ? NEON[gun.tint][2] : PAL.stoneLight, rifle, size(pad.buttons.rifle, rifle.width, 0.86), !ready);
-  const useful = gary.loaded || (near && capsule.state !== "stolen");
-  knob("carry", [PAL.emberDeep, PAL.emberDark], useful ? PAL.emberLight : PAL.stoneLight, icon("pod", POD, { M: PAL.metalLight, r: PAL.emberDark, y: PAL.ember, Y: PAL.emberHot }), size(pad.buttons.carry, 10, 0.7), !useful);
+  if (capsule.state === "none") {
+    // todavía no hay cápsula: las manos son para el que se cayó
+    const reach = !!w.squad.within(gary.body);
+    knob("carry", [PAL.lineDark, PAL.line], reach ? (Math.floor(w.t * 7) % 2 ? PAL.emberHot : PAL.line) : PAL.stoneLight, icon("hand", HAND, { w: PAL.skin, y: PAL.lineDark, Y: PAL.line }), size(pad.buttons.carry, 11, 0.76), !reach);
+  } else {
+    const useful = gary.loaded || (near && capsule.state !== "stolen");
+    knob("carry", [PAL.emberDeep, PAL.emberDark], useful ? PAL.emberLight : PAL.stoneLight, icon("pod", POD, { M: PAL.metalLight, r: PAL.emberDark, y: PAL.ember, Y: PAL.emberHot }), size(pad.buttons.carry, 10, 0.7), !useful);
+  }
   const rested = gary.rollRest <= 0 && gary.roll <= 0;
   knob("roll", [PAL.night, PAL.stone], rested ? PAL.hullEdge : PAL.stoneLight, icon("dodge", DODGE, { w: PAL.bone }), size(pad.buttons.roll, 8, 0.74), !rested);
   if (!stick.active) return;

@@ -1,14 +1,16 @@
 /**
- * Juega el nivel sin dibujarlo, con las mismas reglas, y dice si se puede terminar. El jugador es torpe a propósito: ve con
+ * Juega un nivel sin dibujarlo, con las mismas reglas, y dice si se puede terminar. El jugador es torpe a propósito: ve con
  * retraso y a veces no esquiva. Sirve para ver si un cambio rompió algo o si un tramo quedó imposible.
  *
- *   npm run probar            diez partidas desde el principio
- *   npm run probar -- 30 3    treinta partidas desde el refugio 3
+ *   npm run probar            diez partidas de cada nivel
+ *   npm run probar -- 30 2    treinta partidas del nivel 2
+ *   npm run probar -- 30 5 3  treinta partidas del nivel 5, desde el refugio 3
  */
 import { silentAudio } from "@/audio";
 import { createCamera, stepCamera } from "@/game/camera";
-import { createWorld, type World } from "@/game/world";
-import { AVENUE } from "@/levels/avenue";
+import { FROM_START, createWorld, type Progress, type World } from "@/game/world";
+import { CAMPAIGN } from "@/levels";
+import type { LevelPlan } from "@/levels/types";
 import { createPilot } from "./piloto";
 
 // en Node no hay pantalla: los dibujos se piden igual, pero no van a ningún lado
@@ -17,20 +19,21 @@ Object.assign(globalThis, { OffscreenCanvas: class { constructor(public width: n
 
 const STEP = 1 / 60;
 const LIMIT = 15 * 60;
-const [runs = 10, from = 0] = process.argv.slice(2).map(Number);
+const [runs = 10, only = 0, from = 0] = process.argv.slice(2).map(Number);
 
 type Result = { won: boolean; time: number; deaths: Record<string, number>; where: number[]; stuck: number | null };
-/** Cómo anduvo de balas: promedio, parte del tiempo sin ninguna y parte del tiempo lleno. */
-const usage = () => ({ sum: 0, dry: 0, full: 0, n: 0, modes: new Map<string, number>() });
-const thrifty = usage();
-const lavish = usage();
-let hits = 0;
+/** Cómo anduvo: balas en promedio, parte del tiempo sin ninguna y parte del tiempo lleno, golpes y compañeros levantados. */
+type Tally = { sum: number; dry: number; full: number; n: number; hits: number; helped: number; falls: number };
 
-function playOnce(seed: number): Result {
+let shown = false;
+/** Lo que avanzó: balizas caídas y camino hecho. Si no cambia en mucho tiempo, está trabado. */
+const headway = (w: World) => w.front.down * 1e5 + (w.fall?.running() ? 5e4 + w.plan.w - w.gary.body.x : w.gary.body.x);
+
+function playOnce(plan: LevelPlan, seed: number, tally: Tally): Result {
   const deaths: Record<string, number> = {};
   const where: number[] = [];
-  let refuge = from - 1;
-  let world: World = createWorld(AVENUE, silentAudio(), refuge);
+  let progress: Progress = from ? { last: from - 1, lit: Array.from({ length: from }, (_, i) => i) } : FROM_START;
+  let world = createWorld(plan, silentAudio(), progress);
   let camera = createCamera();
   // uno de cada dos gasta sin cuidar
   const spare = seed % 2 ? 30 : 0;
@@ -43,36 +46,45 @@ function playOnce(seed: number): Result {
     stepCamera(camera, world, 320, 180, STEP);
     const health = world.gary.health;
     world.step(pilot(world, STEP), STEP);
-    if (world.gary.health < health) hits++;
-    const { ammo: left, mode } = world.gary;
-    const ammo = spare ? thrifty : lavish;
-    ammo.n++;
-    ammo.sum += left;
-    if (left < 1) ammo.dry++;
-    if (left >= 99) ammo.full++;
-    ammo.modes.set(mode, (ammo.modes.get(mode) ?? 0) + 1);
-    if (world.won >= 0) return { won: true, time, deaths, where, stuck: null };
-    if (world.gary.body.x > best + 4) { best = world.gary.body.x; since = 0; } else since += STEP;
-    if (since > 150) {
-      console.log("  quedaban:", world.foes.map((f) => `${f.kind} x${Math.round(f.body.x)} y${Math.round(f.body.y)} vida ${f.health.toFixed(1)}`).join(", "), "| cápsula", world.capsule.state, Math.round(world.capsule.body.x), "| Gary", Math.round(world.gary.body.x), Math.round(world.gary.body.y), world.gary.loaded);
+    if (world.gary.health < health) tally.hits++;
+    tally.n++;
+    tally.sum += world.gary.ammo;
+    if (world.gary.ammo < 1) tally.dry++;
+    if (world.gary.ammo >= 99) tally.full++;
+    if (world.won >= 0) { tally.helped += world.squad.helped; return { won: true, time, deaths, where, stuck: null }; }
+    if (headway(world) > best + 4) { best = headway(world); since = 0; } else since += STEP;
+    if (since > 120) {
+      // con ver una alcanza
+      if (!shown) console.log("  quedaban:", world.foes.map((f) => `${f.kind} x${Math.round(f.body.x)} y${Math.round(f.body.y)} vida ${f.health.toFixed(1)}`).join(", "), "| cápsula", world.capsule.state, Math.round(world.capsule.body.x), "| Gary", Math.round(world.gary.body.x), Math.round(world.gary.body.y), world.gary.loaded);
+      shown = true;
       return { won: false, time, deaths, where, stuck: Math.round(world.gary.body.x) };
     }
     if (!world.lost || world.lost.age < 0.1) continue;
     deaths[world.lost.why] = (deaths[world.lost.why] ?? 0) + 1;
     where.push(Math.round(world.gary.body.x));
+    tally.falls++;
     since = 0;
-    refuge = world.refuge;
-    world = createWorld(AVENUE, silentAudio(), refuge, world.kit);
+    best = 0;
+    progress = world.progress();
+    world = createWorld(plan, silentAudio(), progress);
     camera = createCamera();
     pilot = createPilot(seed + where.length * 31, spare);
   }
   return { won: false, time, deaths, where, stuck: Math.round(world.gary.body.x) };
 }
 
-const results = Array.from({ length: runs }, (_, i) => playOnce(i * 17 + 1));
-results.forEach((r, i) => console.log(`${String(i + 1).padStart(2)}. ${r.won ? "llegó" : `trabado en ${r.stuck}`} en ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}  caídas ${r.where.length} ${JSON.stringify(r.deaths)} ${r.where.join(" ")}`));
-const won = results.filter((r) => r.won);
-console.log(`\n${won.length} de ${runs} llegaron. Caídas por partida: ${(results.reduce((n, r) => n + r.where.length, 0) / runs).toFixed(1)}. Tiempo medio: ${Math.round(won.reduce((n, r) => n + r.time, 0) / Math.max(1, won.length))} s`);
-console.log(`Golpes a Gary por partida: ${(hits / runs).toFixed(1)}`);
-for (const [who, a] of [["el que cuida", thrifty], ["el que gasta", lavish]] as const) if (a.n) console.log(`Balas, ${who}: ${Math.round(a.sum / a.n)} en promedio, ${Math.round((a.dry / a.n) * 100)} % del tiempo sin ninguna y ${Math.round((a.full / a.n) * 100)} % lleno. ${[...a.modes].map(([m, n]) => `${m} ${Math.round((n / a.n) * 100)} %`).join(", ")}`);
-if (won.length < runs) process.exitCode = 1;
+CAMPAIGN.forEach(({ plan, name }, i) => {
+  if (!plan || (only && i !== only - 1)) return;
+  const tally: Tally = { sum: 0, dry: 0, full: 0, n: 0, hits: 0, helped: 0, falls: 0 };
+  const results = Array.from({ length: runs }, (_, k) => playOnce(plan, k * 17 + 1, tally));
+  const won = results.filter((r) => r.won);
+  console.log(`\n${i + 1}. ${name}: ${won.length} de ${runs} llegaron, ${Math.round(won.reduce((n, r) => n + r.time, 0) / Math.max(1, won.length))} s de media (${Math.round(Math.min(...won.map((r) => r.time)))} a ${Math.round(Math.max(...won.map((r) => r.time)))}).`);
+  console.log(`   Por partida: ${(tally.falls / runs).toFixed(1)} caídas, ${(tally.hits / runs).toFixed(1)} golpes, ${(tally.helped / runs).toFixed(1)} levantados. Balas: ${Math.round(tally.sum / tally.n)} en promedio, ${Math.round((tally.dry / tally.n) * 100)} % del tiempo sin ninguna, ${Math.round((tally.full / tally.n) * 100)} % lleno.`);
+  // juntas de a cien píxeles
+  const spots = new Map<number, number>();
+  for (const x of results.flatMap((r) => r.where)) spots.set(Math.floor(x / 100) * 100, (spots.get(Math.floor(x / 100) * 100) ?? 0) + 1);
+  if (spots.size) console.log(`   Dónde cae: ${[...spots].sort((a, b) => a[0] - b[0]).map(([x, n]) => `${x}: ${n}`).join(", ")}. Por qué: ${JSON.stringify(results.reduce<Record<string, number>>((all, r) => { for (const [why, n] of Object.entries(r.deaths)) all[why] = (all[why] ?? 0) + n; return all; }, {}))}`);
+  const stuck = results.filter((r) => !r.won);
+  if (stuck.length) console.log(`   Trabado en: ${stuck.map((r) => r.stuck).join(" ")}`);
+  if (won.length < runs) process.exitCode = 1;
+});

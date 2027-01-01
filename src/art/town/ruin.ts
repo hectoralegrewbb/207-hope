@@ -10,13 +10,17 @@ function punch(g: G, t: Tower, ground: number) {
   for (let i = 0; i < n; i++) {
     const [cx, cy] = [t.x + 14 + rand(i + t.seed * 7) * (t.w - 28), t.top + 22 + rand(i * 3 + t.seed) * (ground - t.top - 56)];
     const r = 5 + rand(i + t.seed) * 9;
-    for (let j = -r - 3; j <= r + 3; j++) {
-      const half = Math.sqrt(Math.max(0, (r + 3) ** 2 - j * j)) + rand(j + i * 9) * 3;
-      dot(g, cx - half, cy + j, PAL.void, half * 2, 1);
-    }
-    for (let j = -r; j <= r; j++) {
-      const half = Math.max(0, Math.sqrt(Math.max(0, r * r - j * j)) - rand(j * 2 + i) * 3);
-      g.clearRect(Math.round(cx - half), Math.round(cy + j), Math.round(half * 2), 1);
+    // cada lado se rompe distinto, y de a ladrillos: ninguno queda redondo
+    const lean = (rand(i * 11 + t.seed) - 0.5) * 1.3;
+    const side = (j: number, s: number, size: number) => {
+      const step = Math.floor((j + 60) / 3);
+      return Math.sqrt(Math.max(0, size * size - j * j)) * (0.5 + rand(step * 5.3 + s * 17 + i * 3 + t.seed) * 0.85) + s * j * lean * 0.6;
+    };
+    for (const [grow, paint] of [[3, true], [0, false]] as const) for (let j = Math.ceil(-r - grow); j <= r + grow; j++) {
+      const [a, b] = [Math.max(0, side(j, -1, r + grow)), Math.max(0, side(j, 1, r + grow))];
+      if (a + b < 2) continue;
+      if (paint) dot(g, cx - a - 1, cy + j, PAL.void, a + b + 2, 1);
+      else g.clearRect(Math.round(cx - a), Math.round(cy + j), Math.round(a + b), 1);
     }
     // el hollín que subió
     for (let k = 0; k < 12; k++) dot(g, cx - r + rand(k + i) * r * 2, cy - r - 2 - rand(k * 3 + i) * 16, PAL.void, 2, 3);

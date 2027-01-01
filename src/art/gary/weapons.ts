@@ -59,6 +59,18 @@ function offset(id: WeaponId, to: "fore" | "muzzle", angle: number): Vec {
 export const toMuzzle = (id: WeaponId, angle: number) => offset(id, "muzzle", angle);
 export const toFore = (id: WeaponId, angle: number) => offset(id, "fore", angle);
 
+/** La punta del caño apuntando: el centro del arco y cuánto se estira hacia cada lado, desde los pies. `low`: agachado. */
+const ARC: Record<WeaponId, { x: number; y: number; low: number; side: number; up: number; down: number }> = {
+  pistol: { x: 6, y: -17, low: -8, side: 10, up: 18, down: 13 },
+  rifle: { x: 6, y: -16, low: -8, side: 13, up: 21, down: 17 },
+};
+/** Mirando a la derecha. La usan el tiro y el dibujo: salen siempre del mismo lugar. */
+export function tipOf(id: WeaponId, angle: number, low: boolean): Vec {
+  const m = ARC[id];
+  const sin = Math.sin(angle);
+  return { x: m.x + Math.cos(angle) * m.side, y: (low ? m.low : m.y) + sin * (sin < 0 ? m.up : m.down) };
+}
+
 const cellRamp = ([off, base, light, white]: readonly string[]): Ramp => [off, off, base, light, white];
 const inks = new Map<string, Inks>();
 /** Con qué se pinta: la ventana del rifle lleva el color de la bala que tiene puesta. */

@@ -8,7 +8,7 @@ import { setChordSource } from "@/audio/synth";
 
 type Sfx = typeof sfx;
 /** Entre dos iguales, para que una ráfaga no se convierta en ruido. */
-const REST: Partial<Record<keyof Sfx, number>> = { ricochet: 0.07, hitMetal: 0.04, glass: 0.12, mote: 0.05, charge: 0.12, blast: 0.08, wood: 0.05 };
+const REST: Partial<Record<keyof Sfx, number>> = { ricochet: 0.07, hitMetal: 0.04, glass: 0.12, mote: 0.05, charge: 0.12, blast: 0.08, wood: 0.05, squad: 0.05, fallen: 0.1, lamp: 0.04 };
 
 export type Mood = {
   song: SongId;

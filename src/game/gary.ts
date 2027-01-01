@@ -1,6 +1,6 @@
 import type { Vec } from "@/core/clay";
 import { chase, clamp, goTo, mix } from "@/core/draw";
-import type { WeaponId } from "@/art/gary/weapons";
+import { tipOf, type WeaponId } from "@/art/gary/weapons";
 import type { RifleMode } from "@/game/arsenal";
 import { createBody, moveBody, onLedge, type Body, type Land } from "@/game/body";
 
@@ -87,17 +87,7 @@ const ANGLE_OF: Record<Aim, number> = { side: 0, up: -Math.PI / 2, down: Math.PI
 
 // ---------- de dónde salen los tiros y dónde le pegan ----------
 
-/** La punta del caño: el centro del arco y cuánto se estira hacia cada lado, desde los pies. */
-const MUZZLE: Record<WeaponId, { x: number; y: number; low: number; side: number; up: number; down: number }> = {
-  pistol: { x: 6, y: -17, low: -8, side: 10, up: 18, down: 13 },
-  rifle: { x: 6, y: -16, low: -8, side: 13, up: 21, down: 17 },
-};
-/** Mirando a la derecha. La usan el tiro y el dibujo: salen siempre del mismo lugar. */
-export function muzzleOf(p: Gary, angle: number): Vec {
-  const m = MUZZLE[p.weapon];
-  const sin = Math.sin(angle);
-  return { x: m.x + Math.cos(angle) * m.side, y: (p.low ? m.low : m.y) + sin * (sin < 0 ? m.up : m.down) };
-}
+export const muzzleOf = (p: Gary, angle: number): Vec => tipOf(p.weapon, angle, p.low);
 export function muzzleAt(p: Gary): Vec {
   const m = muzzleOf(p, ANGLE_OF[p.aim]);
   return { x: p.body.x + m.x * p.dir, y: p.body.y + m.y };
