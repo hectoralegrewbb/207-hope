@@ -30,8 +30,8 @@ const MEND_EVERY = 5;
 /** Cuánto sigue con el arma en alto después de tirar. */
 export const READY = 0.7;
 
-/** A los costados siempre; para arriba siempre; para abajo, solo en el aire. */
-export type Aim = "side" | "up" | "down";
+/** A los costados y para arriba, siempre; para abajo, solo en el aire. `rise` y `dive`: a 45°, sumando el costado. */
+export type Aim = "side" | "up" | "down" | "rise" | "dive";
 export type Orders = { x: -1 | 0 | 1; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; rollPressed: boolean };
 export type Happened = "jump" | "land" | "hardLand" | "step" | "roll" | "drop";
 
@@ -86,8 +86,9 @@ export const createGary = (x: number, y: number, full = MAX_HEALTH): Gary => ({
 });
 
 export const isSafe = (p: Gary) => p.safe > 0 || p.roll > 0 || p.down >= 0;
-export const AIM_VECTOR: Record<Aim, (dir: 1 | -1) => Vec> = { side: (dir) => ({ x: dir, y: 0 }), up: () => ({ x: 0, y: -1 }), down: () => ({ x: 0, y: 1 }) };
-const ANGLE_OF: Record<Aim, number> = { side: 0, up: -Math.PI / 2, down: Math.PI / 2 };
+const ANGLE_OF: Record<Aim, number> = { side: 0, up: -Math.PI / 2, down: Math.PI / 2, rise: -Math.PI / 4, dive: Math.PI / 4 };
+const HALF = Math.SQRT1_2;
+export const AIM_VECTOR: Record<Aim, (dir: 1 | -1) => Vec> = { side: (dir) => ({ x: dir, y: 0 }), up: () => ({ x: 0, y: -1 }), down: () => ({ x: 0, y: 1 }), rise: (dir) => ({ x: dir * HALF, y: -HALF }), dive: (dir) => ({ x: dir * HALF, y: HALF }) };
 
 // ---------- de dónde salen los tiros y dónde le pegan ----------
 
@@ -190,7 +191,7 @@ export function stepGary(p: Gary, o: Orders, land: Land, dt: number): Happened[]
     if (Math.floor(p.stride / half) !== was) out.push("step");
     if (Math.abs(body.vx) < 6) p.stride = 0;
   }
-  p.aim = o.up ? "up" : o.down && !body.grounded ? "down" : "side";
+  p.aim = o.up ? (o.x ? "rise" : "up") : o.down && !body.grounded ? (o.x ? "dive" : "down") : "side";
   p.angle = chase(p.angle, ANGLE_OF[p.aim], 36, dt);
   return out;
 }

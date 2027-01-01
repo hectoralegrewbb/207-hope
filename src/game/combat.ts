@@ -1,5 +1,5 @@
 import type { Vec } from "@/core/clay";
-import { rand, type Rect } from "@/core/draw";
+import { mix, rand, type Rect } from "@/core/draw";
 import { NEON, PAL } from "@/core/palette";
 import { PISTOL, PULSE, RIFLE, SHELL, type Gun } from "@/game/arsenal";
 import { blocked, expel, midY, touches, type Body } from "@/game/body";
@@ -166,6 +166,12 @@ export function createCombat(w: World, setDown: () => void): Combat {
     let tip = muzzleAt(gary);
     // contra una pared, el tiro sale del cuerpo
     if (blocked(land, body.x, tip.y, tip.x, tip.y)) tip = { x: body.x, y: tip.y };
+    // al que tiene pegado también le da: si no, nacería atrás de él. A los jefes no: ahí importa llegar al ojo
+    const chest = { x: body.x, y: gary.aim === "side" ? tip.y : body.y - 15 };
+    for (let k = 0.25; k < 1; k += 0.25) {
+      const at = { x: mix(chest.x, tip.x, k), y: mix(chest.y, tip.y, k) };
+      if (w.foes.some((f) => !f.gone && !f.boss && touches(f.body, at.x, at.y, 2))) { tip = at; break; }
+    }
     shots.fire(gun, tip.x, tip.y, way.x, way.y);
     const pistol = gun.kind === "pistol";
     effects.glint(tip.x, tip.y, way.x, way.y, pistol ? 7 : gun.cost > 2 ? 14 : 9, gun.tint);
@@ -173,8 +179,9 @@ export function createCombat(w: World, setDown: () => void): Combat {
     gary.cool = gun.every;
     gary.ready = READY;
     gary.kick = pistol ? 2 : gun.cost > 2 ? 5 : 2.5;
-    if (gary.aim === "side") body.vx -= gary.dir * gun.recoil * (body.grounded ? 0.5 : 1);
-    else if (gary.aim === "down" && gun.lift) body.vy = Math.min(body.vy, 0) * 0.4 - gun.lift;
+    // el culatazo va para el otro lado: en diagonal, un poco para cada uno
+    if (way.x) body.vx -= way.x * gun.recoil * (body.grounded ? 0.5 : 1);
+    if (way.y > 0 && gun.lift) body.vy = Math.min(body.vy, 0) * 0.4 - gun.lift * way.y;
     effects.shell(body.x + gary.dir * 4, body.y + (gary.low ? -8 : -16), gary.dir);
   }
 
@@ -215,7 +222,7 @@ export function createCombat(w: World, setDown: () => void): Combat {
       if (f.gone || s.through.has(f) || !touches(f.body, s.x, s.y, s.r)) continue;
       if (s.kind === "pulse") { pulse(s.x, s.y); return true; }
       s.through.add(f);
-      hitFoe(f, { damage: s.damage, kind: s.kind as Gun["kind"], x: s.x, y: s.y, dx: s.vx, dy: Math.abs(s.vy) > Math.abs(s.vx) ? s.vy : 0 }, s.kind === "squad");
+      hitFoe(f, { damage: s.damage, kind: s.kind as Gun["kind"], x: s.x, y: s.y, dx: s.vx, dy: s.vy }, s.kind === "squad");
       if (s.kind === "blast") shell(s.x, s.y);
       if (s.kind !== "pierce") return true;
     }

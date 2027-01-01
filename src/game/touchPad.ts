@@ -65,9 +65,9 @@ export function layPad(w: number, h: number, top: number, screenW: number, moves
   // la cápsula está justo arriba de la pistola: el pulgar que se corre tirando no la tiene que soltar
   const grown = (action: Action, r: Rect, by: number): Zone => ({ action, direct: action === "carry", x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
   const zones = [grown("jump", jump, 2), grown("pistol", pistol, 2), grown("rifle", rifle, 2), grown("carry", carry, 2), grown("roll", roll, 3), grown("rifle", rifle, 8), grown("carry", carry, 8), grown("jump", jump, 9), grown("roll", roll, 9), grown("pistol", pistol, 9)];
-  // con el teléfono parado el brazo derecho queda justo arriba del botón de rodar
   if (moves === "cross") {
-    const { cross, zones: ways } = layCross(fit(PART.cross, 0.155), low);
+    // con el teléfono parado, rodar caería en una punta de la cruz: la cruz va una fila más arriba
+    const { cross, zones: ways } = layCross(fit(PART.cross, 0.155), h > w ? roll.y - 3 : low);
     return { zones: [...zones, ...ways], stickArea: null, cross, buttons };
   }
   // la palanca termina antes del primer botón: con el teléfono parado quedan cerca
@@ -143,7 +143,17 @@ export function drawPad(g: G, pad: Pad, stick: Stick, held: (a: Action) => boole
   }
   const rested = gary.rollRest <= 0 && gary.roll <= 0;
   knob("roll", [PAL.night, PAL.stone], rested ? PAL.hullEdge : PAL.stoneLight, icon("dodge", DODGE, { w: PAL.bone }), size(pad.buttons.roll, 8, 0.74), !rested);
-  if (pad.cross) for (const way of ["left", "right", "up", "down"] as const) knob(way, [PAL.night, PAL.stone], PAL.stoneLight, icon(way, WAYS[way], { w: PAL.bone }), size(pad.cross[way], 11, 0.6));
+  if (pad.cross) {
+    const { left, right, up, down } = pad.cross;
+    for (const way of ["left", "right", "up", "down"] as const) knob(way, [PAL.night, PAL.stone], PAL.stoneLight, icon(way, WAYS[way], { w: PAL.bone }), size(pad.cross[way], 11, 0.6));
+    // un punto en cada punta: ahí van las diagonales
+    for (const [rise, side, r, s] of [["up", "left", up, left], ["up", "right", up, right], ["down", "left", down, left], ["down", "right", down, right]] as const) {
+      const on = held(rise) && held(side);
+      g.globalAlpha = on ? 0.9 : 0.45;
+      disc(g, s.x + s.w / 2, r.y + r.h / 2, on ? 5 : 3, on ? PAL.bone : PAL.stoneLight);
+      g.globalAlpha = 1;
+    }
+  }
   if (!stick.active) return;
   g.globalAlpha = 0.75;
   disc(g, stick.ox, stick.oy, 17, PAL.stone, true);

@@ -53,6 +53,7 @@ export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", ke
 /** Consejos: con teclas y con el dedo. Se muestran una vez, en el lugar donde hacen falta. */
 export const TIPS: Record<string, { keys: string; touch: string }> = {
   first: { keys: "X o J: Danger. Arriba: tirás para arriba. Abajo, en el aire: para abajo", touch: "A la izquierda te movés: en Opciones elegís palanca o botones. La Danger tira sola si hay uno en la línea" },
+  aim: { keys: "Arriba y un costado: tirás en diagonal. En el aire, abajo y un costado, también", touch: "Arriba y un costado: tirás en diagonal. En el aire, abajo y un costado, también" },
   beacon: { keys: "Las balizas llaman robots. Rompelas todas para liberar la zona", touch: "Las balizas llaman robots. Rompelas todas para liberar la zona" },
   mate: { keys: "E o F: levantar a un compañero. Vuelve a pelear y te pasa balas", touch: "Botón de la mano: levantar a un compañero. Vuelve a pelear y te pasa balas" },
   water: { keys: "Saltá los huecos. Si te caés, el agua golpea", touch: "Saltá los huecos. Si te caés, el agua golpea" },

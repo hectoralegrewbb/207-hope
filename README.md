@@ -27,7 +27,7 @@ npm run dev        # http://localhost:8080
 | Levantar a un compañero, usar una consola, cargar o apoyar la cápsula | E o F | Y | Mano, o cápsula |
 | Pausa | Esc o P | Start | Arriba a la derecha |
 
-Se dispara a los costados, para arriba y, solo en el aire, para abajo. Abajo es agacharse; abajo y salto sobre una tabla, bajarse.
+Se dispara a los costados, para arriba y, solo en el aire, para abajo. Arriba y un costado tira en diagonal, a 45°; en el aire, abajo y un costado, también. Abajo es agacharse; abajo y salto sobre una tabla, bajarse.
 
 ## Niveles
 
@@ -71,13 +71,13 @@ Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 | Robot | Qué hace | Cómo se le gana |
 | --- | --- | --- |
 | Guardia | Camina hasta tenerte a tiro, junta una bola rosa y la larga derecho | Agacharse, saltar, rodar |
-| Escudero | Lo mismo, de a dos y atrás de una placa | Perforante, explosiva, pulso, de atrás o de arriba |
-| Vigía | Se pone arriba y tira para abajo | Tirar para arriba o correrse |
+| Escudero | Lo mismo, de a dos y atrás de una placa | Perforante, explosiva, pulso, de atrás, o saltando y en diagonal por arriba del escudo |
+| Vigía | Se pone arriba y tira para abajo | Tirar en diagonal o para arriba, o correrse |
 | Baliza | No tira: llama robots del cielo | Darle hasta que se rompe; las minas también la lastiman |
 | Cargador | Engancha la cápsula apoyada y se la lleva | Romperlo antes de que salga de la pantalla |
-| Cazador | Va y viene con un reflector; si te ve, tira abanicos y trae más | Agacharse cuando pasa la luz, o tirarle para arriba cuando queda encima |
+| Cazador | Va y viene con un reflector; si te ve, tira abanicos y trae más | Agacharse cuando pasa la luz, o tirarle en diagonal |
 | Mina | Corre y explota; es baja | Agacharse para darle, saltarla o alejarse |
-| Torreta | Cuelga del techo, sigue con la mira y tira cuando la línea se queda quieta | Tirar para arriba, o moverse cuando fija |
+| Torreta | Cuelga del techo, sigue con la mira y tira cuando la línea se queda quieta | Tirar en diagonal o para arriba, o moverse cuando fija |
 | Apagado | Un guardia sentado contra la pared, que se despierta con la cápsula cerca | Darle antes de que se pare |
 | Rastrero | Espera pegado al techo, se suelta y salta a la altura del pecho | Agacharse: pasa por arriba, y agachado se le da |
 | El custodio | Jefe: cae con las garras, barre con un rayo, tira abanicos y llama a otros | Cuando queda clavado, al ojo. El rayo se cruza rodando |

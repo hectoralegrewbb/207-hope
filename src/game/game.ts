@@ -216,6 +216,7 @@ export function startGame(root: HTMLElement) {
   // ---------- un paso ----------
 
   function command(): Command {
+    input.setLoose(!world.gary.body.grounded);
     const held = (a: Action) => input.held(a);
     return {
       x: ((held("right") ? 1 : 0) - (held("left") ? 1 : 0)) as -1 | 0 | 1, up: held("up"), down: held("down"), jump: held("jump"), jumpPressed: input.pressed("jump"),

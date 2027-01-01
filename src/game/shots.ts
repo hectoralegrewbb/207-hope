@@ -121,8 +121,12 @@ export function createShots(): Shots {
         const flat = Math.abs(s.vx) > Math.abs(s.vy);
         const ahead = flat ? Math.sign(s.vx) : Math.sign(s.vy);
         const [off, base, light, white] = NEON[tintOf(s)];
+        // en diagonal va en escalera, siempre la misma, aunque el tiro se haya abierto un poco
+        const [ux, uy] = [Math.sign(s.vx) * Math.SQRT1_2, Math.sign(s.vy) * Math.SQRT1_2];
+        const leans = Math.min(Math.abs(s.vx), Math.abs(s.vy)) > Math.max(Math.abs(s.vx), Math.abs(s.vy)) * 0.42;
         /** Un trazo a lo largo del tiro: `from` y `len` se miden hacia atrás de la punta. */
         const streak = (from: number, len: number, thick: number, c: string) => {
+          if (leans) { for (let i = from; i < from + len; i += Math.SQRT1_2) dot(g, Math.round(x) - ux * i - thick / 2, Math.round(y) - uy * i - thick / 2, c, thick, thick); return; }
           const a = -ahead * from - (ahead > 0 ? len : 0);
           if (flat) dot(g, x + a, y - thick / 2, c, len, thick);
           else dot(g, x - thick / 2, y + a, c, thick, len);

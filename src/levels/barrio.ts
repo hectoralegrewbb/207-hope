@@ -101,5 +101,5 @@ export const BARRIO: LevelPlan = {
   crates: [{ x: 496, y: GROUND, holds: "ammo" }, { x: 1120, y: GROUND }, { x: 1136, y: GROUND, holds: "ammo" }, { x: 1452, y: GROUND, holds: "medkit" }, { x: 1906, y: GROUND, holds: "medkit" }, { x: 1922, y: GROUND, holds: "ammo" }],
   pickups: [{ kind: "ammo", x: 1292, y: GROUND - 62 }, { kind: "medkit", x: 2372, y: GROUND - 64 }],
   checkpoints: [],
-  tips: [{ at: 0, text: "first" }, { at: 232, text: "dodge" }, { at: 350, text: "jump" }, { at: 470, text: "rifle" }, { at: 590, text: "core" }, { at: 700, text: "beacon" }, { at: 1040, text: "mate" }, { at: 1230, text: "mine" }],
+  tips: [{ at: 0, text: "first" }, { at: 232, text: "dodge" }, { at: 350, text: "jump" }, { at: 470, text: "rifle" }, { at: 590, text: "core" }, { at: 700, text: "beacon" }, { at: 880, text: "aim" }, { at: 1040, text: "mate" }, { at: 1230, text: "mine" }],
 };

@@ -240,6 +240,9 @@ export function createPilot(seed: number, spare = 30) {
         if (Math.abs(dx) > 9) c.x = dx > 0 ? 1 : -1;
         if (Math.abs(dx) < (foe.kind === "hunter" ? 18 : 13) && foe.body.y < body.y - 20) { c.up = true; if (foe.kind === "hunter" && armed && !gary.loaded) shootRifle(); else c.pistol = true; }
         if (flat && Math.abs(dx) < 170) { c.up = false; c.pistol = true; c.x = dx > 0 ? 1 : -1; }
+        // si lo agarra en la línea de 45°, en diagonal y caminando
+        const rise = body.y - 30 - (foe.body.y - foe.body.h / 2);
+        if (rise > 10 && Math.abs(Math.abs(dx) - 14 - rise) < 10) { c.up = true; c.x = dx > 0 ? 1 : -1; c.pistol = true; }
       } else if (foe.body.y < body.y - 24 || foe.body.y > body.y + 24) {
         // está en otro piso: se pone justo debajo y tira para arriba, o lo deja y sigue
         const above = foe.body.y < body.y;

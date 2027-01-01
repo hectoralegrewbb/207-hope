@@ -194,6 +194,14 @@ export function createEffects(): Effects {
         const k = 1 - q.age / GLINT;
         const long = Math.round(q.size * (0.6 + k * 0.6));
         const wide = clamp(Math.round(q.size * 0.7 * k), 1, 6);
+        if (q.dx && q.dy) {
+          // en diagonal, de a cuadraditos
+          const line = (to: number, thick: number, c: string) => { for (let i = 0; i <= to; i += Math.SQRT1_2) dot(g, x + q.dx * i - thick / 2, y + q.dy * i - thick / 2, c, thick, thick); };
+          for (let i = -wide / 2 - 2; i <= wide / 2 + 2; i += Math.SQRT1_2) dot(g, x + q.dx * 2 - q.dy * i - 1, y + q.dy * 2 + q.dx * i - 1, ink, 2, 2);
+          line(long, wide, ink);
+          line(Math.max(2, long - 3), Math.max(1, wide - 2), hot);
+          continue;
+        }
         const rect = (along: number, across: number, l: number, w: number, c: string) => {
           g.fillStyle = c;
           const [cx, cy] = [x + q.dx * along - q.dy * across, y + q.dy * along + q.dx * across];

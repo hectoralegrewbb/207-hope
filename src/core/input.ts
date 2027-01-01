@@ -43,6 +43,8 @@ const STICK_RISE = 9;
  * más: así el que está agachado no se para ni se da vuelta porque se le corrió el dedo.
  */
 const SIDEWAYS = { free: 0.45, down: 0.85 };
+/** Lo mismo para subir la mira: entre eso y lo de arriba queda la franja de la diagonal. */
+const UPWARDS = 0.65;
 /** Y cuándo deja de estar abajo. */
 const DOWN = { enter: 0.8, leave: 0.5, rise: 5 };
 
@@ -54,6 +56,8 @@ export type Input = {
   /** Con qué se está jugando. Vacío hasta que se toca algo. */
   device: () => Device;
   setZones: (zones: Zone[], stickArea: Area | null) => void;
+  /** En el aire nadie está agachado: abajo y un costado valen juntos, para tirar en diagonal. */
+  setLoose: (on: boolean) => void;
   /** Leer el joystick, al empezar el cuadro. */
   poll: () => void;
   /** Olvidar lo recién apretado, al terminar cada paso. */
@@ -73,6 +77,7 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
   let stickId: number | null = null;
   /** La palanca está para abajo. */
   let low = false;
+  let loose = false;
   let device: Device = "";
   const gestures: (() => void)[] = [];
 
@@ -134,7 +139,7 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
       const [sx, sy] = [Math.abs(stick.x - stick.ox), stick.y - stick.oy];
       low = low ? sy > DOWN.rise && sy > sx * DOWN.leave : sy > STICK_RISE && sy > sx * DOWN.enter;
       // abajo, la base acompaña al dedo de costado: los corrimientos chicos no se van sumando
-      if (low && sx < sy * 0.6) stick.ox += (stick.x - stick.ox) * 0.3;
+      if (low && !loose && sx < sy * 0.6) stick.ox += (stick.x - stick.ox) * 0.3;
       return;
     }
     // deslizar de un botón a otro sin levantar el dedo
@@ -156,10 +161,10 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
   const byStick = (a: Action) => {
     if (!stick.active) return false;
     const [dx, dy] = [stick.x - stick.ox, stick.y - stick.oy];
-    const aside = Math.abs(dx) > STICK_SIDE && Math.abs(dx) > Math.abs(dy) * (low ? SIDEWAYS.down : SIDEWAYS.free);
+    const aside = Math.abs(dx) > STICK_SIDE && Math.abs(dx) > Math.abs(dy) * (low && !loose ? SIDEWAYS.down : SIDEWAYS.free);
     if (a === "left") return aside && dx < 0;
     if (a === "right") return aside && dx > 0;
-    if (a === "up") return dy < -STICK_RISE && Math.abs(dy) > Math.abs(dx) * 0.8;
+    if (a === "up") return dy < -STICK_RISE && Math.abs(dy) > Math.abs(dx) * UPWARDS;
     if (a === "down") return low;
     return false;
   };
@@ -174,6 +179,7 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
       zones = list;
       stickArea = at;
     },
+    setLoose: (on) => { loose = on; },
     poll() {
       const now = new Set<Action>();
       for (const gp of navigator.getGamepads?.() ?? []) {

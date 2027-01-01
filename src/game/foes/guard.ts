@@ -97,8 +97,9 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
     },
     soak(hit: Hit) {
       if (!plate || guard < 0.5 || hit.kind === "pierce" || hit.kind === "blast" || hit.kind === "pulse") return hit.damage;
-      // de frente pega en la placa; de atrás y de arriba, no
-      return hit.dy === 0 || Math.abs(hit.dx) > Math.abs(hit.dy) ? (Math.sign(hit.dx) === -dir ? 0 : hit.damage) : hit.damage;
+      // de frente pega en la placa, también en diagonal desde abajo; de atrás y de arriba, no
+      const over = hit.dy > Math.abs(hit.dx) * 0.6 || -hit.dy > Math.abs(hit.dx) * 1.6;
+      return !over && Math.sign(hit.dx) === -dir ? 0 : hit.damage;
     },
     onStun(w) {
       if (!plate) return;
