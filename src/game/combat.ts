@@ -3,7 +3,7 @@ import { rand, type Rect } from "@/core/draw";
 import { NEON, PAL } from "@/core/palette";
 import { PISTOL, PULSE, RIFLE, SHELL, type Gun } from "@/game/arsenal";
 import { blocked, expel, midY, touches, type Body } from "@/game/body";
-import { exposed, hurtCapsule } from "@/game/capsule";
+import { exposed, hurtCapsule, inPlay } from "@/game/capsule";
 import { onScreen, type Foe, type Hit } from "@/game/foes/foe";
 import { AIM_VECTOR, READY, hurtBox, hurtGary, isSafe, muzzleAt } from "@/game/gary";
 import type { Shot } from "@/game/shots";
@@ -12,7 +12,7 @@ import type { Command, World } from "@/game/world";
 /** Disparar, y quién lastima a quién. El mundo le avisa cuándo; acá están las reglas de la pelea. */
 
 /** Lo que le saca a la cápsula cada cosa, sobre 100. */
-const WEAR = { orb: 4, blast: 6, slam: 9, step: 3, ray: 9 };
+const WEAR = { orb: 4, blast: 6, slam: 9, step: 3, ray: 9, train: 22 };
 /** Entre un golpe y otro aguanta un momento: una ráfaga no la apaga de una. */
 const GRACE = 0.45;
 const BLAST_TO_FOES = 6;
@@ -38,6 +38,12 @@ export type Combat = {
   stamp: (r: Rect) => void;
   /** Un láser, de `top` a `low`. */
   burn: (x: number, top: number, low: number, half: number) => void;
+  /** Un tren: se lleva puesto a todo lo que esté en la vía, menos a los que `spares`. */
+  ram: (r: Rect, spares: (b: Body) => boolean) => void;
+  /** Un robot que muerde con el cuerpo. Devuelve si le dio a alguien. */
+  bite: (b: Body, r: number) => boolean;
+  /** Algo enorme que avanza desde la izquierda, hasta `x`: lastima y empuja. */
+  shove: (x: number, ground: number) => void;
 };
 
 export function createCombat(w: World, setDown: () => void): Combat {
@@ -275,6 +281,27 @@ export function createCombat(w: World, setDown: () => void): Combat {
     burn(x, top, low, half) {
       const box = hurtBox(gary);
       if (!isSafe(gary) && Math.abs(box.x - x) < half + box.w / 2 && box.y > top && box.y - box.h < low) hitGary(1, x);
+    },
+    ram(r, spares) {
+      const hit = (b: Body) => b.x + b.w / 2 > r.x && b.x - b.w / 2 < r.x + r.w && b.y > r.y + 2 && b.y - b.h < r.y + r.h && !spares(b);
+      if (hit(hurtBox(gary)) && !isSafe(gary)) hitGary(1, r.x + r.w);
+      if (exposed(capsule) && hit(capsule.body)) hitCapsule(WEAR.train, capsule.body.x, midY(capsule.body));
+      for (const f of [...w.foes]) if (!f.gone && !f.boss && hit(f.body)) { f.body.vx = -260; fell(f); }
+    },
+    bite(b, r) {
+      const [x, y] = [b.x, midY(b)];
+      // salta a la altura del pecho: agachado, pasa por arriba
+      if (!isSafe(gary) && !gary.low && touches(hurtBox(gary), x, y, r)) { hitGary(1, x); return true; }
+      const mate = w.squad.at(x, y, r);
+      if (mate) { w.squad.hurt(w, mate, x); return true; }
+      if (!inPlay(capsule) || capsule.state === "carried" || !touches(capsule.body, x, y, r)) return false;
+      hitCapsule(WEAR.blast, x, y);
+      return true;
+    },
+    shove(x, ground) {
+      const { body } = gary;
+      if (body.x - body.w / 2 < x && body.y > ground - 92) { hitGary(1, x - 30); body.x = x + body.w / 2 + 1; body.vx = Math.max(body.vx, 190); }
+      for (const f of [...w.foes]) if (!f.gone && !f.boss && f.body.x < x && f.body.y > ground - 92 && f.kind !== "drone" && f.kind !== "hauler") fell(f);
     },
     stepShots: (dt) => shots.step(dt, shotHits, (s) => void burstAt(s), prey),
     blast(x, y, radius, power) {

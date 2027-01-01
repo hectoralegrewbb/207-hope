@@ -13,13 +13,16 @@ import { createFarewells, endOf, settle, type Farewells } from "@/game/farewells
 import { FOES } from "@/game/foes";
 import type { Foe } from "@/game/foes/foe";
 import { createFront, type Front } from "@/game/front";
-import { MAX_HEALTH, createGary, stepGary, stepScarf, type Gary, type Orders } from "@/game/gary";
+import { createGary, stepGary, stepScarf, type Gary, type Orders } from "@/game/gary";
 import { createItems, type Items } from "@/game/items";
 import { createLift, type Lift } from "@/game/lift";
 import { createMachines, type Machines } from "@/game/machines";
 import { createSquad, type Squad } from "@/game/mates";
+import { createRide, type Ride } from "@/game/ride";
 import { createPack } from "@/game/pack";
 import { createShots, type Shots } from "@/game/shots";
+import { createTrains, type Trains } from "@/game/trains";
+import { createWake, type Wake } from "@/game/wake";
 import type { LevelPlan, Sky, Spawn } from "@/levels/types";
 
 /** El nivel vivo: quién está y qué pasa en cada paso. La pelea está en combat.ts. No dibuja la escena ni sabe de pantallas. */
@@ -33,6 +36,7 @@ export type Loss = "gary" | "light" | "stolen";
 /** Carteles cortos; sus textos están en texts.ts. */
 export type NoticeId = "ambush" | "bossIn" | "go" | "stolen" | "empty" | "leash" | "refuge" | "rescued" | "beacon" | "free" | "retreat" | "alarm";
 type View = { x: number; y: number; w: number; h: number };
+type WreckMade = "walker" | "keeper" | "borer";
 /** Un tacho con fuego, el lugar de una baliza que ya cayó, o la bandera que clava Gary. `age`: segundos desde que se prendió. */
 export type Refuge = { x: number; y: number; lit: boolean; made: "fire" | "beacon" | "banner"; age: number };
 /** Desde dónde se sigue un nivel: el último refugio, todos los que estaban prendidos y con qué estaba armado Gary. */
@@ -50,6 +54,10 @@ export type World = {
   fall: Fall | null;
   /** Solo donde se sube en montacargas. */
   lift: Lift | null;
+  /** Solo donde se viaja en tren. */
+  ride: Ride | null;
+  trains: Trains;
+  wake: Wake;
   machines: Machines;
   farewells: Farewells;
   foes: Foe[];
@@ -79,7 +87,7 @@ export type World = {
   /** El núcleo recién levantado, para mostrar qué bala quedó puesta. */
   gained: { mode: RifleMode; age: number } | null;
   /** Máquinas de guerra que quedaron tiradas. */
-  wrecks: { x: number; y: number; dir: 1 | -1; age: number; made: "walker" | "keeper" }[];
+  wrecks: { x: number; y: number; dir: 1 | -1; age: number; made: WreckMade }[];
   /** Segundos desde que se llevaron la cápsula de adonde estaba y suena todo, o -1. */
   alarm: number;
   /** Gary ya está adentro de la de escape, y segundos desde que salió. */
@@ -101,9 +109,9 @@ export type World = {
   lose: (why: Loss) => void;
   /** Recién la encontró. */
   found: () => void;
-  topple: (x: number, ground: number, dir: 1 | -1, made?: "walker" | "keeper") => void;
+  topple: (x: number, ground: number, dir: 1 | -1, made?: WreckMade) => void;
   progress: () => Progress;
-} & Pick<Combat, "blast" | "crush" | "scorch" | "stamp" | "burn">;
+} & Pick<Combat, "blast" | "crush" | "scorch" | "stamp" | "burn" | "ram" | "bite" | "shove">;
 
 /** Lo que le saca a la cápsula una caída larga. */
 const FALL_WEAR = 5;
@@ -131,7 +139,7 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
   const start = refuges[from.last] ?? plan.start;
   // los que ya se quedaron más atrás
   const passed = (plan.farewells ?? []).filter((f) => endOf(f, plan) <= start.x);
-  const gary = createGary(start.x, start.y);
+  const gary = createGary(start.x, start.y, plan.health);
   const capsule = createCapsule(plan.capsule);
   const effects = createEffects();
   const director = createDirector(plan);
@@ -147,15 +155,15 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
   const unready = () => { throw new Error("la pelea todavía no está armada"); };
   const w: World = {
     plan, land, gary, capsule, squad: createSquad(plan.mates.filter((m) => !passed.some((f) => f.look === m.look)), plan.ground), front: createFront(plan, (i) => refuges[plan.checkpoints.length + i].lit), fall: plan.shelter === undefined ? null : createFall(plan),
-    lift: plan.lift ? createLift(plan, start.x > plan.lift.to) : null, machines: createMachines(plan.machines, land), farewells: createFarewells(plan, start.x),
+    lift: plan.lift ? createLift(plan, start.x > plan.lift.to) : null, ride: plan.ride ? createRide(plan) : null, trains: createTrains(plan.trains), wake: createWake(plan), machines: createMachines(plan.machines, land), farewells: createFarewells(plan, start.x),
     foes: [], landing: [], shots: createShots(), effects, barrage: createBarrage(), director, items: createItems(plan, land), audio, t: 0, sky: { ...plan.sky },
     view: { x: 0, y: 0, w: 320, h: 180 }, bounds: { from: 0, to: plan.w }, focus: null,
     refuges, refuge: from.last, kit: { ammo: gary.ammo, mode: gary.mode }, lastAim: -9, gained: null, wrecks: [], alarm: -1, boarded: false, launched: 0, notice: null, tip: null, lost: null, won: -1, stats: { time: 0, robots: 0, capsuleHits: 0 },
-    step, say, spawn, rest, win, lose, found, topple, progress: () => ({ last: w.refuge, lit: refuges.flatMap((r, i) => (r.lit ? [i] : [])), kit: w.kit }), blast: unready, crush: unready, scorch: unready, stamp: unready, burn: unready,
+    step, say, spawn, rest, win, lose, found, topple, progress: () => ({ last: w.refuge, lit: refuges.flatMap((r, i) => (r.lit ? [i] : [])), kit: w.kit }), blast: unready, crush: unready, scorch: unready, stamp: unready, burn: unready, ram: unready, bite: unready, shove: unready,
   };
   const pack = createPack(w);
   const combat = createCombat(w, pack.setDown);
-  Object.assign(w, { blast: combat.blast, crush: combat.crush, scorch: combat.scorch, stamp: combat.stamp, burn: combat.burn });
+  Object.assign(w, { blast: combat.blast, crush: combat.crush, scorch: combat.scorch, stamp: combat.stamp, burn: combat.burn, ram: combat.ram, bite: combat.bite, shove: combat.shove });
   w.foes.push(...w.front.beacons.filter((b) => !b.gone));
 
   if (from.last >= 0) {
@@ -180,7 +188,7 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
   function spawn(s: Spawn): Foe {
     const flies = s.kind === "drone" || s.kind === "hauler";
     // si hay techo, se descuelgan de ahí
-    const roof = Math.max(-999, ...land.blocks.filter((b) => "made" in b && b.made === "ceiling" && s.x > b.x && s.x < b.x + b.w).map((b) => b.y + b.h));
+    const roof = Math.max(-999, ...land.blocks.filter((b) => "made" in b && (b.made === "ceiling" || b.made === "vault") && s.x > b.x && s.x < b.x + b.w).map((b) => b.y + b.h));
     const f = FOES[s.kind](s.sky ? { ...s, y: Math.max(w.view.y - 24, roof + 26) } : s);
     w.foes.push(f);
     if (s.sky && !flies) {
@@ -205,7 +213,7 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
     r.age = 0;
     w.refuge = plan.checkpoints.length ? Math.max(w.refuge, i) : i;
     w.kit = { ammo: gary.ammo, mode: gary.mode };
-    if (gary.down < 0) gary.health = MAX_HEALTH;
+    if (gary.down < 0) gary.health = gary.full;
     capsule.light = Math.min(MAX_LIGHT, capsule.light + 40);
     audio.refuge();
     effects.fx.flash(r.x, r.y - 16, 130, 0.6, "gold");
@@ -221,7 +229,7 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
     audio.alarm();
   }
 
-  function topple(x: number, ground: number, dir: 1 | -1, made: "walker" | "keeper" = "walker") {
+  function topple(x: number, ground: number, dir: 1 | -1, made: WreckMade = "walker") {
     w.wrecks.push({ x, y: ground, dir, age: 0, made });
     w.shots.clear();
     w.barrage.clear();
@@ -358,6 +366,9 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
     w.front.step(w, dt);
     if (active) w.fall?.step(w, dt);
     w.lift?.step(w, dt);
+    w.ride?.step(w, dt);
+    w.trains.step(w, dt);
+    w.wake.step(w, dt);
     w.farewells.step(w, dt);
     if (capsule.state === "sealed" && (w.machines.gate(plan.capsule!.sealed!)?.open ?? 1) > 0.9) {
       capsule.state = "waiting";

@@ -8,10 +8,12 @@ import { createGaryView } from "@/art/gary/view";
 import { ammoArt, cellArt, crateArt, drawCore, drawRefuge, drawRound, medkitArt } from "@/art/itemArt";
 import { drawPod, podBeat } from "@/art/pod";
 import { flashOf } from "@/art/robotArt";
-import { lampsOf } from "@/art/hullArt";
+import { isHull, lampsOf } from "@/art/hullArt";
+import { DUST, drawDust, drawUnder } from "@/art/under/backdrop";
 import { drawBelow } from "@/art/altitude";
 import { roomWindows } from "@/art/roomArt";
 import { createScenery, type Scenery } from "@/art/scenery";
+import { drawBorer } from "@/art/under/borerArt";
 import { keeperWreck } from "@/art/keeperArt";
 import { walkerWreck } from "@/art/walkerArt";
 import { drawAsh, drawWarSky } from "@/art/warSky";
@@ -21,6 +23,7 @@ import { muzzleOf, type Gary } from "@/game/gary";
 import { drawBeaconMark, drawDark, drawFlags, drawHelpMarks, drawLamps, drawLanding, drawMates, drawRain, frontLights } from "@/game/frontView";
 import { CORE_LIFE, ROUND_LIFE } from "@/game/items";
 import { drawClimb, drawShip, drawShipOver, shipLights } from "@/game/shipView";
+import { drawRun, drawUnderOver, drawUnderThings, underLights } from "@/game/underView";
 import { drawCapsuleMark, glowOf, type World } from "@/game/world";
 import type { LevelPlan } from "@/levels/types";
 
@@ -48,13 +51,16 @@ const shownCapsule = (c: Capsule) => inPlay(c) || c.state === "waiting";
 export type Stage = { scenery: Scenery; draw: (g: G, w: World, t: number, dt: number) => void };
 
 export function createStage(plan: LevelPlan): Stage {
-  const scenery = createScenery(plan);
+  // en el nivel del tren, lo que hay desde la última estación se va corriendo para atrás
+  const moves = (x: number, made?: string) => !!plan.ride && x >= plan.ride.station && made !== "car" && made !== "bulkhead";
+  const scenery = createScenery(!plan.ride ? plan : { ...plan, blocks: plan.blocks.filter((b) => !moves(b.x, b.made)), ledges: plan.ledges.filter((l) => !moves(l.x)), rooms: plan.rooms.filter((r) => !moves(r.x)), decor: plan.decor.filter((d) => !moves(d.x)) });
+  const station = plan.ride && createScenery({ ...plan, towers: [], blocks: plan.blocks.filter((b) => moves(b.x, b.made)), ledges: plan.ledges.filter((l) => moves(l.x)), rooms: plan.rooms.filter((r) => moves(r.x)), decor: plan.decor.filter((d) => moves(d.x)) });
   /** De donde sale el montacargas: se queda abajo. */
   const town = plan.lift && createScenery({ ...plan, towers: plan.lift.town, rooms: [], ledges: [], decor: [], deep: undefined, blocks: [{ x: plan.lift.from - 80, y: plan.ground + 34, w: plan.lift.to + 400, h: plan.h - plan.ground - 34, made: "street" }] });
   const lighting = createLighting();
   const garyView = createGaryView();
   const windows = plan.rooms.filter((r) => !r.made).flatMap(roomWindows);
-  const lamps = plan.rooms.filter((r) => r.made).flatMap(lampsOf);
+  const lamps = plan.rooms.filter((r) => isHull(r.made)).flatMap(lampsOf);
   let ambient = plan.sky.light;
 
   function lightsOf(w: World, t: number): Light[] {
@@ -63,7 +69,7 @@ export function createStage(plan: LevelPlan): Stage {
     const { gary, capsule } = w;
     const glow = glowOf(capsule) * (w.lost?.why === "light" ? Math.max(0, 1 - w.lost.age * 2) : 1);
     const own = inPlay(capsule) ? OWN_LIGHT.paired : OWN_LIGHT.alone;
-    const out: Light[] = [{ x: gary.body.x + gary.dir * 4, y: gary.body.y - 14, ...own, tint: "gold" }, ...w.shots.lights(), ...w.barrage.lights(), ...w.effects.lights(), ...frontLights(w), ...shipLights(w)];
+    const out: Light[] = [{ x: gary.body.x + gary.dir * 4, y: gary.body.y - 14, ...own, tint: "gold" }, ...w.shots.lights(), ...w.barrage.lights(), ...w.effects.lights(), ...frontLights(w), ...shipLights(w), ...underLights(w)];
     const above = w.lift?.above ?? 0;
     for (const q of lamps) if (near(q.x, q.r)) out.push(above ? { ...q, y: q.y - above } : q);
     if (shownCapsule(capsule)) out.push({ x: capsule.body.x, y: capsule.body.y - 15, r: 34 + glow * 60 + podBeat(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit }) * 9, a: 0.5 + glow * 0.42, tint: "ember" });
@@ -93,6 +99,8 @@ export function createStage(plan: LevelPlan): Stage {
     drawFlags(g, w, camX, camY, t);
     drawLamps(g, w, camX, camY, t);
     for (const k of w.wrecks) {
+      // a la tuneladora se la lleva el derrumbe
+      if (k.made === "borer") { if (k.age < 1.6) drawBorer(g, k.x + 40 - k.age * 46 - camX, k.y - 38 + k.age * k.age * 26 - camY, 0.2, 1, false, t); continue; }
       const art = k.made === "keeper" ? keeperWreck() : walkerWreck();
       const fall = Math.max(0, 1 - k.age / 0.28) ** 2 * 20;
       g.drawImage(k.dir > 0 ? art.right : art.left, Math.round(k.x - art.w / 2) - camX, Math.round(k.y - art.h + 2 - fall) - camY);
@@ -127,7 +135,7 @@ export function createStage(plan: LevelPlan): Stage {
   }
 
   return {
-    scenery: town ? { draw: scenery.draw, warm: (from, to) => (scenery.warm(from, to) + town.warm(0, plan.lift!.to)) / 2 } : scenery,
+    scenery: town ? { draw: scenery.draw, warm: (from, to) => (scenery.warm(from, to) + town.warm(0, plan.lift!.to)) / 2 } : station ? { draw: scenery.draw, warm: (from, to) => (scenery.warm(from, to) + station.warm(plan.ride!.station, plan.w)) / 2 } : scenery,
     draw(g, w, t, dt) {
       const shake = w.effects.fx.offset();
       const camX = w.view.x + shake.x;
@@ -139,12 +147,18 @@ export function createStage(plan: LevelPlan): Stage {
       ambient = chase(ambient, room ? room.light : w.sky.light, 4, dt);
 
       const rise = Math.round(w.lift?.rise ?? plan.altitude ?? 0);
-      drawWarSky(g, view, camX, plan.ground - camY, t, w.sky, { river: plan.deep?.made === "water", rise });
-      drawBelow(g, view, camX, rise, t);
-      drawRain(g, w, plan.ground - camY, view.w);
+      if (plan.under) drawUnder(g, view, plan.under, camX, plan.ground - camY, t);
+      else {
+        drawWarSky(g, view, camX, plan.ground - camY, t, w.sky, { river: plan.deep?.made === "water", rise });
+        drawBelow(g, view, camX, rise, t);
+        drawRain(g, w, plan.ground - camY, view.w);
+      }
+      drawRun(g, w, camX, camY);
       if (town && w.lift!.road < 520 && !w.lift!.arrived) town.draw(g, camX, camY - Math.round(w.lift!.road), view.w);
       drawClimb(g, w, camX, camY);
+      if (station && w.ride!.road < 1400) station.draw(g, camX + Math.round(w.ride!.road), camY, view.w);
       scenery.draw(g, camX, camY + Math.round(w.lift?.above ?? 0), view.w);
+      drawUnderThings(g, w, camX, camY, t);
       drawShip(g, w, camX, camY, t);
       drawThings(g, w, camX, camY, t);
       drawPeople(g, w, camX, camY, t, dt);
@@ -160,13 +174,15 @@ export function createStage(plan: LevelPlan): Stage {
       if (!w.boarded) garyView.drawBody(g, Math.round(body.x) - camX, Math.round(body.y) - camY, dt, { state: stateOf(gary), cam: { x: camX, y: camY }, level: levelAt(lights, body.x, body.y - 16, ambient), faint });
 
       drawShipOver(g, w, camX, camY, t);
+      drawUnderOver(g, w, camX, camY, t);
       w.barrage.draw(g, camX, camY, view.h, t);
       drawLanding(g, w, camX, camY, t);
       for (const f of w.foes) if (f.body.x > camX - 60 && f.body.x < camX + view.w + 60) f.drawOver?.(g, camX, camY, t);
       for (const q of w.items.rounds) if (shown(q.age, ROUND_LIFE, t)) drawRound(g, Math.round(q.body.x) - camX, Math.round(q.body.y) - camY, q.spin);
       w.shots.draw(g, camX, camY, t);
       w.effects.drawOver(g, camX, camY);
-      drawAsh(g, view, camX, camY, t);
+      if (plan.under) drawDust(g, view, camX, camY, t, DUST[plan.under]);
+      else drawAsh(g, view, camX, camY, t);
       drawHelpMarks(g, w, camX, camY, t);
       drawBeaconMark(g, w, view.w, view.h, t);
       drawCapsuleMark(g, w, view.w);

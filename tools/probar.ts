@@ -26,8 +26,8 @@ type Result = { won: boolean; time: number; deaths: Record<string, number>; wher
 type Tally = { sum: number; dry: number; full: number; n: number; hits: number; helped: number; falls: number };
 
 let shown = false;
-/** Lo que avanzó: balizas caídas y camino hecho. Si no cambia en mucho tiempo, está trabado. */
-const headway = (w: World) => w.front.down * 1e5 + (w.fall?.running() ? 5e4 + w.plan.w - w.gary.body.x : w.gary.body.x);
+/** Lo que avanzó: balizas caídas, robots, daño al jefe y camino hecho. Si no cambia en mucho tiempo, está trabado. */
+const headway = (w: World) => w.stats.robots * 40 + w.foes.reduce((n, f) => n + (f.boss ? (f.boss.full - f.health) * 8 : 0), 0) + w.front.down * 1e5 + (w.fall?.running() ? 5e4 + w.plan.w - w.gary.body.x : w.gary.body.x);
 
 function playOnce(plan: LevelPlan, seed: number, tally: Tally): Result {
   const deaths: Record<string, number> = {};

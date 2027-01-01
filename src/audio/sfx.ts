@@ -219,6 +219,42 @@ export const sfx = {
     tone(58, 1.8, { type: "sine", gain: 0.18, slide: -22 });
     tone(880, 1.2, { type: "sawtooth", gain: 0.03, slide: -700, filter: 2400, echo: 0.3 });
   },
+  // ---------- bajo tierra ----------
+  /** La cápsula entra en una toma. */
+  plug() {
+    noise(0.05, { gain: 0.14, freq: 1500, type: "bandpass", q: 2 });
+    tone(98, 0.6, { type: "sawtooth", gain: 0.05, slide: 98, filter: 700, attack: 0.04, echo: 0.3 });
+    tone(chordTone(0, 4), 0.5, { type: "triangle", gain: 0.05, at: 0.1, echo: 0.5 });
+  },
+  /** Sube un escalón la carga. `k`, de 0 a 1. */
+  surge(k: number) {
+    tone(chordTone(Math.round(k * 5), 4), 0.24, { type: "triangle", gain: 0.05, echo: 0.45 });
+    tone(110 + k * 130, 0.3, { type: "sawtooth", gain: 0.03, slide: 40, filter: 800 });
+  },
+  /** La bocina, lejos: viene uno. */
+  horn() {
+    for (const f of [277, 349]) tone(f, 1.1, { type: "p50", gain: 0.032, slide: 6, filter: 1200, attack: 0.05, echo: 0.55 });
+    noise(1.9, { gain: 0.14, freq: 90, sweep: 130, type: "lowpass", brown: true, attack: 1.1 });
+  },
+  /** Pasa de largo. */
+  express() {
+    noise(1.5, { gain: 0.34, freq: 420, sweep: -260, type: "lowpass", brown: true, attack: 0.04, echo: 0.2 });
+    noise(1.1, { gain: 0.08, freq: 2400, sweep: -1500, type: "bandpass", q: 0.8 });
+    for (let i = 0; i < 8; i++) noise(0.05, { gain: 0.13, freq: vary(700, 200), type: "bandpass", q: 1.2, at: i * 0.11 });
+  },
+  /** Una junta de la vía, debajo del tren. */
+  joint(speed: number) {
+    for (const at of [0, 0.085]) { noise(0.05, { gain: 0.07 * speed, freq: 520, type: "bandpass", q: 1.4, at }); tone(74, 0.07, { type: "sine", gain: 0.07 * speed, slide: -20, at }); }
+  },
+  /** Patas de chapa contra el cemento. */
+  skitter() {
+    for (let i = 0; i < 6; i++) noise(0.018, { gain: 0.06, freq: vary(3200, 500), type: "bandpass", q: 4, at: i * 0.045 });
+  },
+  /** La tuneladora toma envión. */
+  grind() {
+    tone(52, 1.2, { type: "sawtooth", gain: 0.08, slide: 74, filter: 460, attack: 0.1 });
+    noise(1.2, { gain: 0.2, freq: 260, sweep: 520, type: "bandpass", q: 0.7, brown: true, attack: 0.2 });
+  },
   // ---------- alrededor ----------
   blast(near: boolean) {
     noise(0.8, { gain: near ? 0.3 : 0.12, freq: 260, sweep: -200, type: "lowpass", brown: true, echo: 0.25 });

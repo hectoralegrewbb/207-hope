@@ -33,8 +33,8 @@ export function createDirector(plan: LevelPlan): Director {
 
   const fromOutside = (w: World, s: Spawn): Spawn => {
     const middle = (arena!.from + arena!.to) / 2;
-    // el custodio baja del techo, en el medio
-    if (s.sky || s.kind === "keeper") return s;
+    // el custodio baja del techo, en el medio; la tuneladora ya viene de lejos
+    if (s.sky || s.kind === "keeper" || s.kind === "borer") return s;
     return { ...s, x: s.x > middle ? Math.max(s.x, w.view.x + w.view.w + OUTSIDE) : Math.min(s.x, w.view.x - OUTSIDE) };
   };
   const release = (w: World) => {
@@ -63,7 +63,7 @@ export function createDirector(plan: LevelPlan): Director {
 
   /** Cuántos quedan, o 0 si hace mucho que no cae ninguno. */
   function remaining(w: World, a: Arena, dt: number): number {
-    const alive = w.foes.filter((f) => !f.gone && f.kind !== "beacon" && f.body.x > a.from - AROUND && f.body.x < a.to + AROUND).length;
+    const alive = w.foes.filter((f) => !f.gone && f.kind !== "beacon" && !f.asleep && (f.boss || (f.body.x > a.from - AROUND && f.body.x < a.to + AROUND))).length;
     if (alive < least || w.foes.some((f) => f.boss)) { least = alive; waited = 0; }
     waited += dt;
     return waited > PATIENCE ? 0 : alive;
@@ -81,7 +81,7 @@ export function createDirector(plan: LevelPlan): Director {
       if (w.front.clear >= 0) return release(w);
       if (!arena) {
         stepTriggers(w);
-        const found = plan.arenas.find((a) => !done.has(a.id) && w.gary.body.x >= a.at);
+        const found = plan.arenas.find((a) => !done.has(a.id) && (a.plug ? w.machines.sockets.some((q) => q.plan.id === a.plug && q.plugged) : w.gary.body.x >= a.at));
         if (!found) return;
         begin(w, found);
       }
@@ -98,10 +98,11 @@ export function createDirector(plan: LevelPlan): Director {
         return;
       }
       // el montacargas no suelta a nadie antes de llegar
-      if (alive > 0 || (w.lift && !w.lift.arrived)) return;
+      if (alive > 0 || (w.lift && !w.lift.arrived) || (a.plug && !w.machines.sockets.some((q) => q.plan.id === a.plug && q.done))) return;
       done.add(a.id);
       release(w);
       if (a.opens) w.machines.open(a.opens);
+      if (w.ride && w.ride.wreck >= 0) return;
       w.say("go");
       w.audio.clear();
     },

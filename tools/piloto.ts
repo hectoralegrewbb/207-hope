@@ -32,7 +32,7 @@ export function createPilot(seed: number, spare = 30) {
     if (thief) return thief;
     // al que quedó del otro lado de una compuerta no le hace caso
     const walled = (f: Foe) => w.machines.gates.some((q) => q.plan.made === "door" && q.open < 0.2 && (f.body.x - q.plan.x) * (w.gary.body.x - q.plan.x) < 0);
-    const visible = w.foes.filter((f) => f.kind !== "beacon" && f.body.x > w.view.x - 4 && f.body.x < w.view.x + w.view.w + 4 && !walled(f));
+    const visible = w.foes.filter((f) => f.kind !== "beacon" && !f.asleep && f.body.x > w.view.x - 4 && f.body.x < w.view.x + w.view.w + 4 && !walled(f));
     const far = (f: Foe) => Math.abs(f.body.x - w.gary.body.x) + (f.kind === "hauler" ? 60 : 0);
     return visible.sort((a, b) => far(a) - far(b))[0] ?? null;
   };
@@ -47,6 +47,9 @@ export function createPilot(seed: number, spare = 30) {
       const c = w.machines.consoles.find((q) => !q.used && q.plan.x < w.capsule.body.x);
       return { x: c?.plan.x ?? w.capsule.body.x, y: w.plan.ground };
     }
+    // una toma que todavía tapa el paso, o la que hace andar el tren
+    const socket = w.machines.sockets.find((s) => !s.done && s.plan.x > w.gary.body.x - 200);
+    if (socket && (w.plan.exit === undefined || (w.machines.gate(socket.plan.opens ?? "")?.goal ?? 1) === 0)) return { x: socket.plan.x, y: socket.plan.y };
     return w.plan.exit === undefined ? null : { x: w.plan.exit + 99, y: w.plan.ground };
   };
 
@@ -120,6 +123,42 @@ export function createPilot(seed: number, spare = 30) {
     if (body.grounded && w.shots.list.some((s) => !s.mine && s.y > body.y - 9 && Math.abs(s.x - body.x) < 34 && Math.sign(s.vx) === Math.sign(body.x - s.x))) leap(0.3);
   }
 
+  /** La tuneladora: lejos del filo, y todo lo que tenga cuando abre el ojo. */
+  function fightBorer(w: World, c: Command, foe: Foe, dt: number, shoot: () => void, armed: boolean) {
+    const { body, dir } = w.gary;
+    const edge = foe.body.x + 30;
+    const v = (edge - wasX) / dt;
+    wasX = edge;
+    const open = foe.lights()[0].r > 60;
+    const gap = body.x - edge;
+    const room = w.plan.ride!.to - 64 - body.x;
+    if (room < -8) c.x = -1;
+    else if (!open && gap < 190 && room > 6) c.x = 1;
+    else if (v > 60 && room > 6) c.x = 1;
+    else if (open && gap > 150) c.x = -1;
+    else if (dir !== -1) c.x = -1;
+    else if (open && armed) shoot();
+    else c.pistol = true;
+  }
+
+  /** Por la vía se va de nicho en nicho. Devuelve si tiene que esperar o correrse. */
+  function mindTrains(w: World, c: Command): boolean {
+    const { body } = w.gary;
+    const q = w.trains.list.find((k) => body.x > k.plan.from - 40 && body.x < k.plan.to + 6);
+    if (!q) return false;
+    const left = q.phase === "quiet" ? q.plan.every - q.clock + 1.2 : 0;
+    const pace = w.gary.loaded ? 82 : 116;
+    const near = [...q.plan.niches].sort((a, b) => Math.abs(a - body.x) - Math.abs(b - body.x))[0];
+    const ahead = q.plan.niches.find((n) => n > body.x + 20) ?? q.plan.to + 20;
+    const inside = Math.abs(near - body.x) < 9;
+    const goTo = (x: number) => { c.x = Math.abs(x - body.x) < 5 ? 0 : x > body.x ? 1 : -1; c.rollPressed = false; c.jumpPressed = false; };
+    if (body.x < q.plan.from && left < 4.5) { c.x = 0; return true; }
+    if (q.phase === "pass") { if (inside) { c.x = 0; return true; } return false; }
+    if ((ahead - body.x) / pace < left - 0.3 && !(inside && left < 3.6)) return false;
+    goTo(near);
+    return true;
+  }
+
   return (w: World, dt: number): Command => {
     const c: Command = { ...NOTHING };
     const { gary, capsule } = w;
@@ -147,7 +186,7 @@ export function createPilot(seed: number, spare = 30) {
       note.done = true;
       if (roll() > CARE) continue;
       if (over) flee = roll() > 0.5 ? 1 : -1;
-      else if (s.y > body.y - 9) leap(0.34);
+      else if (s.y > body.y - 9) leap(w.ride ? 0.14 : 0.34);
       else if (roll() > 0.55) tumble = true;
       else crouch = 0.5;
     }
@@ -168,6 +207,8 @@ export function createPilot(seed: number, spare = 30) {
     const hurt = w.squad.grim ? undefined : w.squad.list.find((m) => m.mood === "down" && !m.lost && Math.abs(m.body.x - body.x) < 70 && Math.abs(m.body.y - body.y) < 20);
 
     if (fighting && foe) {
+      // atrás de la mampara no se puede tirar: sale
+      const inCab = !!w.ride?.started && body.x > w.plan.ride!.to - 58 && foe.kind !== "hauler" && foe.body.x < body.x;
       const heavy = w.foes.filter((f) => f.kind !== "drone" && f.body.x > w.view.x - 20 && f.body.x < w.view.x + w.view.w + 20).length;
       if (gary.loaded && (heavy > 1 || foe.boss || foe.kind === "shield") && body.grounded && hold <= 0) { c.carryPressed = true; hold = 1.5; }
       const dx = foe.body.x - body.x;
@@ -175,7 +216,8 @@ export function createPilot(seed: number, spare = 30) {
       const flat = gunY > foe.body.y - foe.body.h - 2 && gunY < foe.body.y + 2;
       const facing = gary.dir === Math.sign(dx);
       const shootRifle = () => { c.rifle = true; c.riflePressed = !gary.loaded; };
-      if (foe.kind === "keeper") fightKeeper(w, c, foe, dt, leap, () => { if (armed) shootRifle(); else c.pistol = true; });
+      if (foe.kind === "borer") fightBorer(w, c, foe, dt, shootRifle, armed);
+      else if (foe.kind === "keeper") fightKeeper(w, c, foe, dt, leap, () => { if (armed) shootRifle(); else c.pistol = true; });
       else if (foe.kind === "drone" || foe.kind === "hauler") {
         if (Math.abs(dx) > 9) c.x = dx > 0 ? 1 : -1;
         if (Math.abs(dx) < 13 && foe.body.y < body.y - 20) { c.up = true; c.pistol = true; }
@@ -185,10 +227,10 @@ export function createPilot(seed: number, spare = 30) {
         const above = foe.body.y < body.y;
         if (above && Math.abs(dx) < 40) { if (Math.abs(dx) > 5) c.x = dx > 0 ? 1 : -1; else { c.up = true; c.pistol = true; } }
         else if (goal) travel(w, c, goal, leap, armed);
-      } else if (foe.kind === "mine") {
+      } else if (foe.kind === "mine" || foe.kind === "crawler") {
         c.x = dx > 0 ? 1 : -1;
         if (Math.abs(dx) < 120) { crouch = 0.1; c.pistol = true; }
-        if (Math.abs(dx) < 26) { leap(0.3); crouch = 0; }
+        if (Math.abs(dx) < 26 && foe.kind === "mine") { leap(0.3); crouch = 0; }
       } else if (foe.kind === "turret") {
         // cuelga del techo: se acerca un poco y le tira en diagonal, o sigue
         if (Math.abs(dx) < 16) { c.up = true; c.pistol = true; } else c.x = dx > 0 ? 1 : -1;
@@ -216,6 +258,7 @@ export function createPilot(seed: number, spare = 30) {
         }
         if (!body.grounded && range < 12 && foe.body.y > body.y) { c.down = true; c.pistol = true; }
       }
+      if (inCab) { c.x = -1; c.down = false; crouch = 0; }
       // la cápsula no se descuida
       if (!gary.loaded && Math.abs(body.x - capsule.body.x) > 120 && capsule.state === "placed") c.x = capsule.body.x > body.x ? 1 : -1;
     } else if (capsule.state === "none" || capsule.state === "sealed") {
@@ -227,11 +270,15 @@ export function createPilot(seed: number, spare = 30) {
       } else if (goal) travel(w, c, goal, leap, armed);
     } else {
       // sin nadie cerca: a buscarla y a caminar
-      if (!gary.loaded && capsule.state !== "stolen" && (capsule.state === "placed" || capsule.body.x - body.x < 140)) {
+      const plug = w.machines.sockets.find((s) => s.plugged && (!s.done || w.ride?.started));
+      const socket = gary.loaded && goal && w.machines.socketBy(body);
+      if (socket && !socket.done) { if (Math.abs(socket.plan.x - body.x) < 12 && body.grounded && hold <= 0) { c.carryPressed = true; hold = 1; } else c.x = socket.plan.x > body.x ? 1 : -1; }
+      else if (plug) c.x = Math.abs(body.x - plug.plan.x + 70) > 20 ? (plug.plan.x - 70 > body.x ? 1 : -1) : 0;
+      else if (!gary.loaded && capsule.state !== "stolen" && (capsule.state === "placed" || capsule.body.x - body.x < 140)) {
         const gap = capsule.body.x - body.x;
         if (Math.abs(gap) > 12) c.x = gap > 0 ? 1 : -1;
         else if (hold <= 0 && body.grounded) { c.carryPressed = true; hold = 0.4; }
-      } else c.x = 1;
+      } else c.x = goal && goal.x < body.x - 8 ? -1 : 1;
       // con poca vida, descansa al lado de la cápsula
       if (gary.loaded && calm > 1 && (gary.health < 4 || capsule.light < 50) && !w.plan.barrages.some((b) => body.x > b.from - 30 && body.x < b.to)) c.x = 0;
     }
@@ -241,6 +288,7 @@ export function createPilot(seed: number, spare = 30) {
     if (flee) c.x = flee as 1 | -1;
     if (tumble || (flee && roll() > 0.5)) c.rollPressed = true;
     mindMachines(w, c);
+    mindTrains(w, c);
     if (c.x && body.wall === c.x) blockedFor += dt;
     else blockedFor = Math.max(0, blockedFor - dt * 2);
     if (body.wall && c.x === body.wall && body.grounded) leap(0.4);

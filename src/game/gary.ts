@@ -24,7 +24,7 @@ const LUNGE = { speed: 178, time: 0.3, rest: 0.42 };
 /** Un resto de invulnerabilidad al terminar: que no lo agarre justo al pararse. */
 const AFTER_ROLL = 0.07;
 const HURT = { safe: 1.35, push: 95, lift: -115 };
-export const MAX_HEALTH = 6;
+const MAX_HEALTH = 6;
 /** Cerca de la cápsula las heridas cierran: segundos sin recibir daño por cada punto. */
 const MEND_EVERY = 5;
 /** Cuánto sigue con el arma en alto después de tirar. */
@@ -39,6 +39,8 @@ export type Gary = {
   body: Body;
   dir: 1 | -1;
   health: number;
+  /** Lo más que puede tener. */
+  full: number;
   mend: number;
   /** Segundos que le quedan sin poder recibir daño. */
   safe: number;
@@ -78,8 +80,8 @@ export type Gary = {
 };
 
 const SCARF = 7;
-export const createGary = (x: number, y: number): Gary => ({
-  body: createBody(x, y, SIZE.w, SIZE.h), dir: 1, health: MAX_HEALTH, mend: 0, safe: 0, sinceHurt: 99, aim: "side", angle: 0, low: false, roll: 0, rollTime: ROLL.time, rollRest: 0, rollBuffer: 0, airRolled: false, coyote: 0, buffer: 0, sinceJump: 9, stride: 0,
+export const createGary = (x: number, y: number, full = MAX_HEALTH): Gary => ({
+  body: createBody(x, y, SIZE.w, SIZE.h), dir: 1, health: full, full, mend: 0, safe: 0, sinceHurt: 99, aim: "side", angle: 0, low: false, roll: 0, rollTime: ROLL.time, rollRest: 0, rollBuffer: 0, airRolled: false, coyote: 0, buffer: 0, sinceJump: 9, stride: 0,
   weapon: "pistol", rifleOut: 0, ready: 0, kick: 0, cool: 0, ammo: 0, mode: "burst", loaded: false, scarf: Array.from({ length: SCARF }, () => ({ x, y: y - 19 })), reaching: false, down: -1, squash: 0,
 });
 
@@ -211,7 +213,7 @@ export function hurtGary(p: Gary, amount: number, fromX: number): boolean {
 
 /** Al lado de la cápsula se va curando. Devuelve si recuperó un punto. */
 export function mendGary(p: Gary, near: boolean, dt: number): boolean {
-  if (!near || p.health >= MAX_HEALTH || p.health <= 0 || p.sinceHurt < 2.5) {
+  if (!near || p.health >= p.full || p.health <= 0 || p.sinceHurt < 2.5) {
     p.mend = 0;
     return false;
   }

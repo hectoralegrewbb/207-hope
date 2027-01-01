@@ -6,7 +6,6 @@ import { bake, outlined, type Sprite } from "@/core/pixelArt";
 import { signArt } from "@/art/itemArt";
 import { MAX_AMMO, RIFLE } from "@/game/arsenal";
 import { inPlay, powerOf } from "@/game/capsule";
-import { MAX_HEALTH } from "@/game/gary";
 import { BOSSES, NOTICES, ROUNDS, TIPS, WORDS } from "@/game/texts";
 import { GAINED_TIME, type World } from "@/game/world";
 
@@ -71,10 +70,10 @@ function drawZone(g: G, { front, plan, squad, fall }: World, t: number) {
 /** Dibuja el tablero y devuelve dónde quedó el botón de pausa. `chapter`: qué nivel es, para el cartel del principio. */
 export function drawHud(g: G, w: number, h: number, world: World, touch: boolean, t: number, chapter = ""): Rect {
   const { gary, capsule } = world;
-  // Gary: seis puntos
+  // Gary: un punto por cada golpe que aguanta
   const low = gary.health <= 2 && Math.floor(t * 8) % 2 === 0;
   g.drawImage(garyFace().right, 4, 4);
-  for (let i = 0; i < MAX_HEALTH; i++) {
+  for (let i = 0; i < gary.full; i++) {
     const on = i < gary.health;
     dot(g, 17 + i * 7, 6, PAL.void, 7, 7);
     dot(g, 18 + i * 7, 7, on ? (low ? PAL.rose : PAL.line) : PAL.stoneDark, 5, 5);

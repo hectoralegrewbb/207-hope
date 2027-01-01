@@ -50,20 +50,24 @@ function sideOfFoes(w: World): number | null {
   const { view, gary } = w;
   let [sum, n] = [0, 0];
   for (const f of w.foes) {
-    if (f.gone || f.kind === "beacon" || f.body.x < view.x - 24 || f.body.x > view.x + view.w + 24) continue;
+    if (f.gone || f.asleep || f.kind === "beacon" || f.body.x < view.x - 24 || f.body.x > view.x + view.w + 24) continue;
     sum += Math.sign(f.body.x - gary.body.x);
     n++;
   }
   return n ? sum / n : w.director.arena() ? 0 : null;
 }
 
-/** Deja en `w.view` lo que se ve. `floorAt`: a qué parte de la pantalla queda el piso, de 0 a 1. */
-export function stepCamera(c: Camera, w: World, viewW: number, viewH: number, dt: number, floorAt = 0.8) {
+/**
+ * Deja en `w.view` lo que se ve. `floorAt`: a qué parte de la pantalla queda el piso, de 0 a 1. `spare`: cuánto puede pasarse
+ * del borde derecho de una emboscada, para que los botones del celular no tapen esa punta.
+ */
+export function stepCamera(c: Camera, w: World, viewW: number, viewH: number, dt: number, floorAt = 0.8, spare = 0) {
   const { body, dir } = w.gary;
   const { bounds, plan, focus } = w;
   const most = Math.min(LEAD.most, viewW * LEAD.part);
   const half = viewW / 2;
-  const inside = (x: number) => (bounds.to - bounds.from <= viewW ? (bounds.from + bounds.to) / 2 : clamp(x, bounds.from + half, bounds.to - half));
+  const to = Math.min(plan.w, bounds.to + spare);
+  const inside = (x: number) => (to - bounds.from <= viewW ? (bounds.from + to) / 2 : clamp(x, bounds.from + half, to - half));
   if (c.fresh) Object.assign(c, { mid: body.x, way: dir, lead: dir * most, x: inside(body.x + dir * most), wasX: body.x, floor: body.y, y: body.y - viewH * floorAt });
 
   const side = sideOfFoes(w);

@@ -34,6 +34,8 @@ const END_AFTER = { walk: 2.4, free: 0.9, launched: 1.5 };
 const CALM_AFTER = 5;
 /** A qué altura de la pantalla va el piso: con el dedo, más arriba, para que los botones no tapen la calle. */
 const FLOOR_AT = { keys: 0.83, touch: 0.67 };
+/** Y en las emboscadas, lo que la cámara se corre para el lado de los botones. */
+const SPARE = 72;
 /** El inicio se ve con la avenida de fondo, y solo ese pedazo. */
 const HOME = CAMPAIGN.findIndex((c) => c.plan === AVENUE);
 const HOME_VIEW = [320, 1400] as const;
@@ -188,7 +190,7 @@ export function startGame(root: HTMLElement) {
     if (plan.beacons.length) return { title: SUMMARY.free, big: plan.name, rows };
     // de la nave sale uno solo
     if (plan.farewells) return { title: SUMMARY.escaped, rows: [...rows, [SUMMARY.squad, `1/${plan.mates.length + 1}`]] };
-    return { title: SUMMARY.arrived, rows, note: nextPlayable(level) < 0 ? SUMMARY.next : undefined };
+    return { title: SUMMARY.done[plan.id], rows, note: nextPlayable(level) < 0 ? SUMMARY.next : undefined };
   }
 
   function stepMenu() {
@@ -227,7 +229,7 @@ export function startGame(root: HTMLElement) {
     if (input.pressed("pause") || tapped) return go("pause");
     if (world.effects.fx.frozen()) world.effects.fx.update(dt);
     else world.step(command(), dt);
-    sinceFoe = world.foes.some((f) => f.kind !== "beacon") ? 0 : sinceFoe + dt;
+    sinceFoe = world.foes.some((f) => f.kind !== "beacon" && !f.asleep) ? 0 : sinceFoe + dt;
     if (world.refuge !== save.progress.last) {
       save.progress = world.progress();
       storeSave(save);
@@ -304,7 +306,7 @@ export function startGame(root: HTMLElement) {
   // ---------- dibujo ----------
 
   function aimCamera(dt: number) {
-    if (world !== still) return stepCamera(camera, world, fit.viewW, fit.viewH, dt, isTouch() ? FLOOR_AT.touch : FLOOR_AT.keys);
+    if (world !== still) return stepCamera(camera, world, fit.viewW, fit.viewH, dt, isTouch() ? FLOOR_AT.touch : FLOOR_AT.keys, isTouch() ? SPARE : 0);
     const wide = fit.viewW > fit.viewH;
     const x = Math.round(still.gary.body.x - fit.viewW * (wide ? 0.72 : 0.5));
     still.view = { x, y: Math.round(Math.min(AVENUE.h - fit.viewH, AVENUE.ground - fit.viewH * (wide ? 0.8 : 0.66))), w: fit.viewW, h: fit.viewH };

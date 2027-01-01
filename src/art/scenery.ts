@@ -3,18 +3,22 @@ import { keptCanvas } from "@/core/keptCanvas";
 import { PAL } from "@/core/palette";
 import { paintSpans } from "@/art/bridgeArt";
 import { drawRubble } from "@/art/fleet";
-import { paintHull } from "@/art/hullArt";
+import { isHull, paintHull } from "@/art/hullArt";
 import { paintRoom } from "@/art/roomArt";
 import { paintBlock, paintDecor, paintLedge } from "@/art/streetArt";
 import { drawTower } from "@/art/town/facade";
 import { drawShops } from "@/art/town/shops";
-import type { LevelPlan } from "@/levels/types";
+import { isSubway, paintSubway } from "@/art/under/subwayArt";
+import type { LevelPlan, Room } from "@/levels/types";
 
 /** Todo lo quieto del nivel, horneado de a tramos: así no hay que dibujar ladrillos en cada cuadro. */
 
 const CHUNK = 320;
 /** Lo que puede asomar de un tramo al de al lado. */
 const SPILL = 60;
+
+/** Cada lugar lo pinta quien sabe de ese lugar. */
+const paintPlace = (g: G, r: Room) => (!r.made ? paintRoom(g, r) : isHull(r.made) ? paintHull(g, r) : isSubway(r.made) ? paintSubway(g, r) : undefined);
 
 export type Scenery = {
   draw: (g: G, camX: number, camY: number, viewW: number) => void;
@@ -42,9 +46,9 @@ export function createScenery(plan: LevelPlan): Scenery {
     fade(g, CHUNK, plan.h, 0.3);
     g.restore();
     g.globalCompositeOperation = "source-over";
-    plan.rooms.filter((r) => near(r.x, r.w)).forEach((r) => (r.made ? paintHull : paintRoom)(g, r));
+    plan.rooms.filter((r) => near(r.x, r.w)).forEach((r) => paintPlace(g, r));
     if (plan.spans) paintSpans(g, plan.spans, plan.ground, x0 - 2, x0 + CHUNK + 2);
-    for (let x = Math.floor((x0 - SPILL) / 97) * 97; x < x0 + CHUNK + SPILL; x += 97) {
+    if (!plan.under) for (let x = Math.floor((x0 - SPILL) / 97) * 97; x < x0 + CHUNK + SPILL; x += 97) {
       const at = x + rand(x) * 50;
       // los escombros, donde hay calle
       if (rand(x * 1.3) > 0.35 && (!plan.deep || plan.blocks.some((b) => b.made === "street" && at > b.x && at + 40 < b.x + b.w)) && !plan.rooms.some((r) => at > r.x - 50 && at < r.x + r.w)) drawRubble(g, Math.round(at), plan.ground, 24 + rand(x * 3) * 30, x);

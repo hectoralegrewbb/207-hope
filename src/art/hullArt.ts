@@ -2,7 +2,7 @@ import { baked, dot, rand, type G } from "@/core/draw";
 import type { Tint } from "@/core/palette";
 import { PAL } from "@/core/palette";
 import { bar, box, disc, type Metal } from "@/art/forge";
-import type { Block, Room } from "@/levels/types";
+import type { Block, HullRoom, Room } from "@/levels/types";
 
 /**
  * La nave por dentro: chapa fría y luces celestes, y nada que recuerde a la ciudad. Lo único tibio es lo que guardan en la
@@ -271,14 +271,15 @@ function bay(g: G, r: Room) {
   for (let x = 0; x < r.w; x += 30) dot(g, r.x + x, low - 5, PAL.lineDark, 16, 2);
 }
 
-const ROOMS = { dock, hangar, line, tunnel, chamber, bay };
+const ROOMS: Record<HullRoom, (g: G, r: Room) => void> = { dock, hangar, line, tunnel, chamber, bay };
+export const isHull = (made?: string): made is HullRoom => !!made && made in ROOMS;
 /** En la cámara, `seed` dice a cuánto del borde está el centro. */
 export function paintHull(g: G, r: Room) {
   g.save();
   g.beginPath();
   g.rect(r.x, r.y, r.w, r.h);
   g.clip();
-  ROOMS[r.made!](g, r);
+  ROOMS[r.made as HullRoom](g, r);
   // la junta con el piso
   dot(g, r.x, r.y + r.h - 3, PAL.void, r.w, 3);
   for (const q of lampsOf(r)) lamp(g, q.x, q.y, q.tint);
@@ -288,7 +289,7 @@ export function paintHull(g: G, r: Room) {
 // ---------- luces ----------
 
 export type Lamp = { x: number; y: number; r: number; a: number; tint: Tint };
-const LAMPS: Record<NonNullable<Room["made"]>, { every: number; up: number; r: number; a: number; tint: Tint } | null> = {
+const LAMPS: Record<HullRoom, { every: number; up: number; r: number; a: number; tint: Tint } | null> = {
   dock: { every: 128, up: 150, r: 150, a: 0.5, tint: "spark" },
   hangar: { every: 165, up: 148, r: 168, a: 0.6, tint: "spark" }, line: { every: 148, up: 104, r: 128, a: 0.62, tint: "spark" }, tunnel: { every: 192, up: 62, r: 76, a: 0.52, tint: "spark" },
   chamber: null, bay: { every: 88, up: 112, r: 122, a: 0.56, tint: "spark" },
@@ -298,7 +299,7 @@ const lampCache = new WeakMap<Room, Lamp[]>();
 export function lampsOf(r: Room): Lamp[] {
   let list = lampCache.get(r);
   if (list) return list;
-  const kind = LAMPS[r.made!];
+  const kind = LAMPS[r.made as HullRoom];
   list = [];
   if (kind) for (let x = kind.every * 0.42; x < r.w - 20; x += kind.every) list.push({ x: Math.round(r.x + x), y: r.y + r.h - kind.up, r: kind.r, a: kind.a, tint: kind.tint });
   else for (const x of [-150, 150]) list.push({ x: r.x + r.seed + x, y: r.y + r.h - 120, r: 146, a: 0.5, tint: "spark" });

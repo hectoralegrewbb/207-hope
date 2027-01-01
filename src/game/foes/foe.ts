@@ -22,6 +22,8 @@ export type Foe = {
   /** Le apunta a un compañero, no a Gary ni a la cápsula. */
   onMate?: boolean;
   gone: boolean;
+  /** Todavía apagado: no cuenta para la música, la cámara ni la pistola que tira sola. Así no se delata. */
+  asleep?: boolean;
   step: (w: World, dt: number) => void;
   /** Cuánto daño deja pasar. Si no está, todo. */
   soak?: (hit: Hit) => number;

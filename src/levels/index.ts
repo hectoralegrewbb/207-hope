@@ -3,6 +3,7 @@ import { BARRIO } from "@/levels/barrio";
 import { NAVE } from "@/levels/nave";
 import { PLAZA } from "@/levels/plaza";
 import { PUENTE } from "@/levels/puente";
+import { SUBTE } from "@/levels/subte";
 import type { LevelPlan } from "@/levels/types";
 
 /** La campaña, en orden. Sin `plan`, todavía falta hacerlo: se ve en la lista, pero no se entra. */
@@ -14,6 +15,9 @@ export const CAMPAIGN: Chapter[] = [
   { name: PLAZA.name, plan: PLAZA },
   { name: NAVE.name, plan: NAVE },
   { name: AVENUE.name, plan: AVENUE },
+  { name: SUBTE.name, plan: SUBTE },
+  { name: "Las cloacas" },
+  { name: "La fábrica" },
 ];
 
 /** El próximo nivel que ya se puede jugar, o -1. */

@@ -58,6 +58,16 @@ export function bar(g: G, x0: number, y0: number, x1: number, y1: number, thick:
   for (let i = 0; i <= n; i++) px(g, at(i)[0], at(i)[1], hi);
 }
 
+/** Rueda dentada. */
+export function gear(g: G, cx: number, cy: number, r: number, metal: Metal) {
+  const teeth = Math.round(r * 1.5);
+  const at = (i: number, far: number) => [cx + Math.cos((i / teeth) * Math.PI * 2) * far, cy + Math.sin((i / teeth) * Math.PI * 2) * far];
+  for (let i = 0; i < teeth; i++) px(g, at(i, r + 1.4)[0] - 1, at(i, r + 1.4)[1] - 1, PAL.void, 3, 3);
+  for (let i = 0; i < teeth; i++) px(g, at(i, r + 1)[0], at(i, r + 1)[1], metal[1]);
+  disc(g, cx, cy, r, metal);
+  disc(g, cx, cy, Math.max(1, Math.round(r * 0.3)), [PAL.night, PAL.night, PAL.night]);
+}
+
 /** Musgo de cuando había sol: hace mucho que está seco. */
 export function moss(g: G, x: number, y: number, w: number) {
   for (let i = 0; i < w; i++) {

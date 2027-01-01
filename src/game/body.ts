@@ -87,7 +87,7 @@ export function expel(b: Body, r: Rect) {
 }
 
 /** Hay dónde pisar en `x`, a la altura de `y` o hasta `down` más abajo. */
-export const floorAt = (land: Land, x: number, y: number, down = 30) => [...land.blocks, ...land.ledges].some((r) => x > r.x && x < r.x + r.w && r.y >= y - 9 && r.y <= y + down);
+export const floorAt = (land: Land, x: number, y: number, down = 30) => [...land.blocks, ...land.ledges].some((r) => x >= r.x && x < r.x + r.w && r.y >= y - 9 && r.y <= y + down);
 
 /** Está parado sobre una tabla de las que se atraviesan. */
 export const onLedge = (b: Body, land: Land) => b.grounded && land.ledges.some((l) => Math.abs(l.y - b.y) < 0.5 && b.x + b.w / 2 > l.x && b.x - b.w / 2 < l.x + l.w) && !land.blocks.some((r) => Math.abs(r.y - b.y) < 0.5 && b.x + b.w / 2 > r.x && b.x - b.w / 2 < r.x + r.w);

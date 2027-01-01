@@ -1,9 +1,12 @@
 import type { FoeMaker } from "@/game/foes/foe";
+import { createBorer } from "@/game/foes/borer";
+import { createCrawler } from "@/game/foes/crawler";
 import { createDrone } from "@/game/foes/drone";
 import { createGuard, createShield } from "@/game/foes/guard";
 import { createHauler } from "@/game/foes/hauler";
 import { createKeeper } from "@/game/foes/keeper";
 import { createMine } from "@/game/foes/mine";
+import { createSleeper } from "@/game/foes/sleeper";
 import { createTurret } from "@/game/foes/turret";
 import { createWalker } from "@/game/foes/walker";
 import type { RobotKind } from "@/levels/types";
@@ -18,4 +21,7 @@ export const FOES: Record<RobotKind, FoeMaker> = {
   walker: createWalker,
   turret: createTurret,
   keeper: createKeeper,
+  sleeper: createSleeper,
+  crawler: createCrawler,
+  borer: createBorer,
 };

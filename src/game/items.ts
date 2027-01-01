@@ -4,7 +4,6 @@ import { AMMO_BOX, CORE_AMMO, CORE_EVERY, CORE_OF, MAX_AMMO, RIFLE, ROUNDS_OF, t
 import { createBody, moveBody, touches, type Body, type Land } from "@/game/body";
 import { MAX_LIGHT } from "@/game/capsule";
 import type { Foe } from "@/game/foes/foe";
-import { MAX_HEALTH } from "@/game/gary";
 import type { World } from "@/game/world";
 import type { FoeKind, LevelPlan, PickupKind } from "@/levels/types";
 import { crateArt } from "@/art/itemArt";
@@ -80,8 +79,8 @@ export function createItems(plan: LevelPlan, land: Land): Items {
       return true;
     }
     if (it.kind === "medkit") {
-      if (gary.health >= MAX_HEALTH) return false;
-      gary.health = Math.min(MAX_HEALTH, gary.health + HEAL);
+      if (gary.health >= gary.full) return false;
+      gary.health = Math.min(gary.full, gary.health + HEAL);
     } else if (it.kind === "spark") {
       if (capsule.light >= MAX_LIGHT) return false;
       capsule.light = Math.min(MAX_LIGHT, capsule.light + CELL_LIGHT);

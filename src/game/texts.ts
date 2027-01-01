@@ -46,7 +46,7 @@ export const NOTICES = {
   alarm: "¡A la salida!",
 };
 
-export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", keeper: "El custodio" };
+export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", keeper: "El custodio", borer: "La tuneladora" };
 
 /** Consejos: con teclas y con el dedo. Se muestran una vez, en el lugar donde hacen falta. */
 export const TIPS: Record<string, { keys: string; touch: string }> = {
@@ -70,13 +70,20 @@ export const TIPS: Record<string, { keys: string; touch: string }> = {
   laser: { keys: "Esperá a que se apague. Rodando también lo cruzás", touch: "Esperá a que se apague. Rodando también lo cruzás" },
   console: { keys: "E o F: usar la consola", touch: "Botón de la mano: usar la consola" },
   keeper: { keys: "Cuando cae queda clavado, con el ojo abierto: ahí. El rayo se cruza rodando", touch: "Cuando cae queda clavado, con el ojo abierto: ahí. El rayo se cruza rodando" },
+  socket: { keys: "E o F, al lado de la toma: apoyarla. La cápsula da energía", touch: "Al lado de la toma, el botón de la cápsula la conecta: da energía" },
+  train: { keys: "Cuando suena la bocina, metete en un nicho: el de la luz verde", touch: "Cuando suena la bocina, metete en un nicho: el de la luz verde" },
+  crawler: { keys: "Los del techo se sueltan y saltan. Agachado te pasan por arriba", touch: "Los del techo se sueltan y saltan. Agachado te pasan por arriba" },
+  ride: { keys: "La toma está adelante. Con la cápsula puesta, el tren anda", touch: "La toma está adelante. Con la cápsula puesta, el tren anda" },
   take: { keys: "E o F: cargarla", touch: "El botón de la cápsula la carga" },
   boss: { keys: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto", touch: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto" },
 };
 
 /** El resumen al terminar un nivel. */
 export const SUMMARY = {
-  free: "Zona libre", arrived: "Llegaron al subte", escaped: "Salió de la nave", next: "Continuará", mission: "Próxima misión",
+  free: "Zona libre", escaped: "Salió de la nave", next: "Continuará",
+  /** Cómo terminó cada uno de los que no liberan una zona. */
+  done: { avenida: "Llegaron al subte", subte: "Fin del recorrido" } as Record<string, string>,
+  mission: "Próxima misión",
   /** Después de la misión, si el nivel que sigue todavía no está. */
   pending: "Falta hacerla. Lo que viene después ya se juega",
   time: "Tiempo", robots: "Robots", hits: "Golpes a la cápsula", helped: "Levantados", squad: "Escuadrón 207",
