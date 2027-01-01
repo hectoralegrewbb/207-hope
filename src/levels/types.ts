@@ -5,16 +5,17 @@ import type { Tower } from "@/art/town/facade";
 
 /** Lo que frena por todos lados. */
 export type BlockMade = "street" | "concrete" | "rubble" | "wall" | "barricade" | "deck" | "steps" | "hull" | "ceiling" | "lift" | UnderBlock;
-/** Bajo tierra: andén, vía, bóveda, azulejos, y el tren de obra con su mampara. En las cloacas: piedra, techo y pared. */
-export type UnderBlock = "platform" | "track" | "vault" | "tiles" | "car" | "bulkhead" | "stone" | "arch" | "pier";
+/** Bajo tierra: andén, vía, bóveda, azulejos, y el tren de obra con su mampara. En las cloacas: piedra, techo y pared. En la fábrica: piso, techo y máquinas. */
+export type UnderBlock = "platform" | "track" | "vault" | "tiles" | "car" | "bulkhead" | "stone" | "arch" | "pier" | "plate" | "plant" | "machine";
 export type Block = Rect & { made: BlockMade };
 /** Se pisa desde arriba y se atraviesa desde abajo. `none`: el dibujo ya lo pone otra cosa, como el techo de un colectivo. */
-export type LedgeMade = "plank" | "balcony" | "floor" | "girder" | "grate" | "none" | "grille" | "duct";
+export type LedgeMade = "plank" | "balcony" | "floor" | "girder" | "grate" | "none" | "grille" | "duct" | "mezz";
 export type Ledge = { x: number; y: number; w: number; made: LedgeMade };
 
-export type DecorKind = "bus" | "burntBus" | "busstop" | "newsstand" | "lamppost" | "phone" | "streetclock" | "truck" | "grave" | "fallenBot" | "subway" | "column" | "flag" | "car" | "carFlip" | "tree" | "trap" | "obelisk" | "fountain" | "cargo" | "racks" | "pedestal" | "escapePod" | SubwayThing | SewerThing;
+export type DecorKind = "bus" | "burntBus" | "busstop" | "newsstand" | "lamppost" | "phone" | "streetclock" | "truck" | "grave" | "fallenBot" | "subway" | "column" | "flag" | "car" | "carFlip" | "tree" | "trap" | "obelisk" | "fountain" | "cargo" | "racks" | "pedestal" | "escapePod" | SubwayThing | SewerThing | FactoryThing;
 export type SubwayThing = "wagon" | "turnstile" | "booth" | "netmap" | "signal" | "bench" | "table" | "cot" | "helmets";
 export type SewerThing = "spout" | "bars" | "wheel" | "drum";
+export type FactoryThing = "unit" | "unitOpen" | "plinth" | "robotArm" | "window" | "portal" | "fence";
 export type Decor = { kind: DecorKind; x: number; y: number; flip?: boolean };
 /** Un tramo del puente: el cable va de una torre a otra y de ahí cuelga la calle. `up`: altura de las torres; `sag`, a cuánto baja. */
 export type Span = { from: number; to: number; up: number; sag: number };
@@ -28,7 +29,8 @@ export type Sky = { dawn: number; light: number; beams: number; heart?: boolean 
 export type HullRoom = "dock" | "hangar" | "line" | "tunnel" | "chamber" | "bay";
 export type SubwayRoom = "station" | "tube" | "camp";
 export type SewerRoom = "vaultway" | "pipe" | "cistern" | "shaft";
-export type Room = Rect & { light: number; seed: number; made?: HullRoom | SubwayRoom | SewerRoom };
+export type FactoryRoom = "hall" | "store";
+export type Room = Rect & { light: number; seed: number; made?: HullRoom | SubwayRoom | SewerRoom | FactoryRoom };
 
 // ---------- máquinas ----------
 
@@ -60,6 +62,14 @@ export type CanalPlan = { from: number; to: number; y: number; shore: number };
 /** La crecida: cuando Gary pasa `at`, el agua sube de `y` a `top`, entre `from` y `to`. `gate` se cierra atrás. `up`: a qué altura del piso aparece cada grupo. */
 export type FloodPlan = { at: number; from: number; to: number; y: number; top: number; gate?: string; foes: { up: number; foes: Spawn[] }[] };
 export type WaterPlan = { pools?: PoolPlan[]; canal?: CanalPlan; flood?: FloodPlan };
+
+// ---------- el último nivel ----------
+
+/**
+ * `base`: dónde se apoya. `shell`: dónde está la otra. `gate`: la compuerta del cuarto, que está en `turn`. `back`: quiénes
+ * aparecen a la vuelta, cuando Gary pasa para la izquierda por `at`. `stand`: hasta dónde llega. Lo que pasa está en game/vigil.ts.
+ */
+export type VigilPlan = { base: number; shell: number; gate: string; turn: number; back: Trigger[]; stand: { from: number; to: number } };
 
 // ---------- trenes ----------
 
@@ -122,6 +132,8 @@ export type LevelPlan = {
   deep?: { y: number; made: "water" | "void" | "pit" };
   /** Bajo tierra, o adentro: lo que se ve atrás en vez del cielo. */
   under?: "subway" | "sewer" | "factory";
+  /** Si el nivel empieza afuera: desde dónde es adentro. */
+  underFrom?: number;
   /** Cuánta vida tiene Gary, si es menos que la de siempre: viene de muchas. */
   health?: number;
   sky: Sky;
@@ -146,9 +158,10 @@ export type LevelPlan = {
   water?: WaterPlan;
   trains?: TrainPlan[];
   ride?: RidePlan;
+  vigil?: VigilPlan;
   machines?: MachinesPlan;
   /** La escena que va después. */
-  after?: "briefing" | "descent" | "plunge";
+  after?: "briefing" | "descent" | "plunge" | "years";
   towers: Tower[];
   blocks: Block[];
   ledges: Ledge[];
@@ -161,7 +174,7 @@ export type LevelPlan = {
   barrages: Barrage[];
   crates: Crate[];
   pickups: Pickup[];
-  /** `banner`: en vez del tacho con fuego, Gary clava la bandera al pasar. */
-  checkpoints: { x: number; y: number; banner?: boolean }[];
+  /** `banner`: en vez del tacho con fuego, Gary clava la bandera al pasar. `back`: no se ve; es para seguir desde la vuelta. */
+  checkpoints: { x: number; y: number; banner?: boolean; back?: boolean }[];
   tips: Tip[];
 };

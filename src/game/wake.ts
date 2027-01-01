@@ -17,15 +17,15 @@ const SPREAD = 460;
 
 export function createWake(plan: LevelPlan): Wake {
   const moss = plan.under === "sewer";
-  const tubes: Tube[] = !plan.under || plan.under === "factory" ? [] : moss ? plan.rooms.flatMap((r) => Array.from({ length: Math.round((r.w * Math.max(1, r.h / 260)) / MOSS_EVERY) }, (_, i) => ({ x: Math.round(r.x + 16 + rand(i * 3.7 + r.x) * (r.w - 32)), y: Math.round(r.y + r.h - 40 - rand(i * 5.3 + r.x) * Math.max(40, r.h - 90)), lit: 0, on: false, moss: true }))) : plan.rooms.filter((r) => r.made === "station" || r.made === "tube" || r.made === "camp").flatMap((r) =>
-    Array.from({ length: Math.max(1, Math.round(r.w / EVERY)) }, (_, i, all = Math.max(1, Math.round(r.w / EVERY))) => ({ x: Math.round(r.x + ((i + 0.5) / all) * r.w + (rand(i + r.x) - 0.5) * 20), y: r.y + 5, lit: 0, on: false })));
+  const tubes: Tube[] = !plan.under ? [] : moss ? plan.rooms.flatMap((r) => Array.from({ length: Math.round((r.w * Math.max(1, r.h / 260)) / MOSS_EVERY) }, (_, i) => ({ x: Math.round(r.x + 16 + rand(i * 3.7 + r.x) * (r.w - 32)), y: Math.round(r.y + r.h - 40 - rand(i * 5.3 + r.x) * Math.max(40, r.h - 90)), lit: 0, on: false, moss: true }))) : plan.rooms.filter((r) => r.made === "station" || r.made === "tube" || r.made === "camp" || r.made === "hall" || r.made === "store").flatMap((r) =>
+    Array.from({ length: Math.max(1, Math.round(r.w / EVERY)) }, (_, i, all = Math.max(1, Math.round(r.w / EVERY))) => ({ x: Math.round(r.x + ((i + 0.5) / all) * r.w + (rand(i + r.x) - 0.5) * 20), y: r.y + (r.made === "hall" || r.made === "store" ? 16 : 5), lit: 0, on: false })));
   return {
     tubes,
     step(w, dt) {
       if (!tubes.length) return;
       const { capsule } = w;
       // tapada con el cuerpo no despierta a nadie
-      const alive = (inPlay(capsule) || capsule.state === "waiting" || capsule.state === "adrift") && capsule.light > 0 && !(w.gary.low && w.gary.loaded);
+      const alive = !w.vigil?.swapped() && (inPlay(capsule) || capsule.state === "waiting" || capsule.state === "adrift") && capsule.light > 0 && !(w.gary.low && w.gary.loaded);
       for (const q of tubes) {
         const near = alive && Math.abs(q.x - capsule.body.x) < REACH.x && Math.abs(q.y - capsule.body.y) < REACH.y;
         const fed = w.machines.sockets.some((s) => s.charge > 0 && Math.abs(s.plan.x - q.x) < s.charge * SPREAD);

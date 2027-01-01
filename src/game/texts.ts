@@ -46,6 +46,7 @@ export const NOTICES = {
   alarm: "¡A la salida!",
   flood: "¡Subí!",
   spotted: "¡Te vieron!",
+  lure: "¡Por acá!",
 };
 
 export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", keeper: "El custodio", borer: "La tuneladora" };
@@ -53,7 +54,7 @@ export const BOSSES: Record<string, string> = { walker: "Máquina de guerra", ke
 /** Consejos: con teclas y con el dedo. Se muestran una vez, en el lugar donde hacen falta. */
 export const TIPS: Record<string, { keys: string; touch: string }> = {
   first: { keys: "X o J: Danger. Arriba: tirás para arriba. Abajo, en el aire: para abajo", touch: "A la izquierda te movés: en Opciones elegís palanca o botones. La Danger tira sola si hay uno en la línea" },
-  aim: { keys: "Arriba y un costado: tirás en diagonal. En el aire, abajo y un costado, también", touch: "Arriba y un costado: tirás en diagonal. En el aire, abajo y un costado, también" },
+  aim: { keys: "Arriba y un costado: tirás en diagonal. En el aire, también para abajo", touch: "Arriba y un costado: tirás en diagonal. En el aire, también para abajo" },
   beacon: { keys: "Las balizas llaman robots. Rompelas todas para liberar la zona", touch: "Las balizas llaman robots. Rompelas todas para liberar la zona" },
   mate: { keys: "E o F: levantar a un compañero. Vuelve a pelear y te pasa balas", touch: "Botón de la mano: levantar a un compañero. Vuelve a pelear y te pasa balas" },
   water: { keys: "Saltá los huecos. Si te caés, el agua golpea", touch: "Saltá los huecos. Si te caés, el agua golpea" },
@@ -80,6 +81,8 @@ export const TIPS: Record<string, { keys: string; touch: string }> = {
   hunter: { keys: "Abajo: taparla con el cuerpo. Así el reflector no la ve", touch: "Abajo: taparla con el cuerpo. Así el reflector no la ve" },
   foul: { keys: "El agua con espuma rosa está contaminada. Los robots la cruzan; vos no", touch: "El agua con espuma rosa está contaminada. Los robots la cruzan; vos no" },
   drain: { keys: "Esta toma abre el desagüe", touch: "Esta toma abre el desagüe" },
+  base: { keys: "E o F: dejarla en la base del fondo", touch: "En la base del fondo, el botón de la cápsula la deja" },
+  shell: { keys: "Hay otra, vacía, con una lámpara. Que sigan esa luz", touch: "Hay otra, vacía, con una lámpara. Que sigan esa luz" },
   take: { keys: "E o F: cargarla", touch: "El botón de la cápsula la carga" },
   boss: { keys: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto", touch: "Pegale al ojo cuando lo abre. Los tiros, agachado; la onda, de un salto" },
 };
@@ -92,10 +95,13 @@ export const SUMMARY = {
   mission: "Próxima misión",
   /** Después de la misión, si el nivel que sigue todavía no está. */
   pending: "Falta hacerla. Lo que viene después ya se juega",
+  end: "Fin",
   time: "Tiempo", robots: "Robots", hits: "Golpes a la cápsula", helped: "Levantados", squad: "Escuadrón 207",
 };
 
 /** La historia. Provisorio: son las palabras con las que Hector contó la misión, hasta que escriba los diálogos. */
 export const STORY = {
   mission: ["Hay algo que puede ayudarnos a superar la oscuridad.", "Está en una de las naves enemigas.", "Hay que rescatarlo."],
+  /** La última escena. Los renglones son los de la memoria 7 de Iluminary. */
+  last: { years: "Cien inviernos después", ten: "Diez...", lit: "¡Diez prende!", alone: "Te dejaron solo.", next: "Continúa en Iluminary" },
 };

@@ -75,10 +75,10 @@ export function createStage(plan: LevelPlan): Stage {
     const above = w.lift?.above ?? 0;
     for (const q of lamps) if (near(q.x, q.r)) out.push(above ? { ...q, y: q.y - above } : q);
     const open = 1 - cover * 0.62;
-    if (shownCapsule(capsule)) out.push({ x: capsule.body.x, y: capsule.body.y - 15, r: (34 + glow * 60) * open + podBeat(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit }) * 9, a: (0.5 + glow * 0.42) * (1 - cover * 0.3), tint: "ember" });
+    if (shownCapsule(capsule)) out.push({ x: capsule.body.x, y: capsule.body.y - 15, r: (34 + glow * 60) * open + (w.vigil?.swapped() ? 0 : podBeat(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit })) * 9, a: (0.5 + glow * 0.42) * (1 - cover * 0.3), tint: "ember" });
     for (const f of w.foes) out.push(...f.lights());
     for (const f of plan.fires) if (near(f.x, 70)) out.push({ x: f.x, y: f.y - 6, r: 44 + f.size * 1.6 + Math.sin(t * 9 + f.x) * 4, a: 0.78, tint: "ember" });
-    for (const r of w.refuges) if (r.made === "fire" && near(r.x, 100)) out.push(r.lit ? { x: r.x, y: r.y - 16, r: 86 + Math.sin(t * 8 + r.x) * 4, a: 0.85, tint: "gold" } : { x: r.x, y: r.y - 16, r: 26, a: 0.5, tint: "gold" });
+    for (const [i, r] of w.refuges.entries()) if (r.made === "fire" && !plan.checkpoints[i]?.back && near(r.x, 100)) out.push(r.lit ? { x: r.x, y: r.y - 16, r: 86 + Math.sin(t * 8 + r.x) * 4, a: 0.85, tint: "gold" } : { x: r.x, y: r.y - 16, r: 26, a: 0.5, tint: "gold" });
     for (const q of windows) if (near(q.x, 60)) out.push({ x: q.x + 13, y: q.y + 20, r: 52, a: 0.5, tint: "ember" });
     for (const it of w.items.list) out.push(it.kind === "core" ? { x: it.body.x, y: it.body.y - 9, r: 44, a: 0.85, tint: RIFLE[it.mode].tint } : { x: it.body.x, y: it.body.y - 5, r: 26, a: 0.7, tint: "ember" });
     for (const q of w.items.rounds) out.push({ x: q.body.x, y: q.body.y - 2, r: 12, a: 0.7, tint: "gold" });
@@ -88,7 +88,7 @@ export function createStage(plan: LevelPlan): Stage {
 
   function drawPeople(g: G, w: World, camX: number, camY: number, t: number, dt: number) {
     const { gary, capsule } = w;
-    const pod = { power: powerOf(capsule), sinceHit: capsule.sinceHit, shaking: capsule.tug > 0 && capsule.state !== "carried" };
+    const pod = { power: powerOf(capsule), sinceHit: capsule.sinceHit, shaking: capsule.tug > 0 && capsule.state !== "carried", lamp: !!w.vigil?.swapped() };
     if (capsule.state !== "carried" && shownCapsule(capsule)) drawPod(g, capsule.body.x - camX, capsule.body.y - camY, t, pod);
     for (const f of w.foes) if (f.body.x > camX - 50 && f.body.x < camX + w.view.w + 50) f.draw(g, Math.round(f.body.x) - camX, Math.round(f.body.y) - camY, t);
     // adentro de la de escape ya no se lo ve
@@ -98,7 +98,7 @@ export function createStage(plan: LevelPlan): Stage {
   function drawThings(g: G, w: World, camX: number, camY: number, t: number) {
     const near = (x: number) => x > camX - 40 && x < camX + w.view.w + 40;
     for (const f of plan.fires) if (near(f.x)) drawFire(g, f.x - camX, f.y - camY, f.size, t);
-    for (const r of w.refuges) if (r.made === "fire" && near(r.x)) drawRefuge(g, r.x - camX, r.y - camY, r.lit, t);
+    for (const [i, r] of w.refuges.entries()) if (r.made === "fire" && !plan.checkpoints[i]?.back && near(r.x)) drawRefuge(g, r.x - camX, r.y - camY, r.lit, t);
     drawFlags(g, w, camX, camY, t);
     drawLamps(g, w, camX, camY, t);
     for (const k of w.wrecks) {
@@ -151,11 +151,20 @@ export function createStage(plan: LevelPlan): Stage {
       ambient = chase(ambient, room ? room.light : w.sky.light, 4, dt);
 
       const rise = Math.round(w.lift?.rise ?? plan.altitude ?? 0);
-      if (plan.under) drawUnder(g, view, plan.under, camX, plan.ground - camY, t);
-      else {
+      const indoors = !!plan.under && body.x > (plan.underFrom ?? -Infinity);
+      const edge = Math.round((plan.underFrom ?? -Infinity) - camX);
+      if (!plan.under || edge > 0) {
         drawWarSky(g, view, camX, plan.ground - camY, t, w.sky, { river: plan.deep?.made === "water", rise });
         drawBelow(g, view, camX, rise, t);
         drawRain(g, w, plan.ground - camY, view.w);
+      }
+      if (plan.under && edge < view.w) {
+        g.save();
+        g.beginPath();
+        g.rect(Math.max(0, edge), 0, view.w, view.h);
+        g.clip();
+        drawUnder(g, view, plan.under, camX, plan.ground - camY, t);
+        g.restore();
       }
       drawRun(g, w, camX, camY);
       drawPools(g, w, camX, camY, t);
@@ -187,7 +196,7 @@ export function createStage(plan: LevelPlan): Stage {
       for (const q of w.items.rounds) if (shown(q.age, ROUND_LIFE, t)) drawRound(g, Math.round(q.body.x) - camX, Math.round(q.body.y) - camY, q.spin);
       w.shots.draw(g, camX, camY, t);
       w.effects.drawOver(g, camX, camY);
-      if (plan.under) drawDust(g, view, camX, camY, t, DUST[plan.under]);
+      if (indoors) drawDust(g, view, camX, camY, t, DUST[plan.under!]);
       else drawAsh(g, view, camX, camY, t);
       drawHelpMarks(g, w, camX, camY, t);
       drawBeaconMark(g, w, view.w, view.h, t);

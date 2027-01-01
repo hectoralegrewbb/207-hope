@@ -86,6 +86,17 @@ export function expel(b: Body, r: Rect) {
   b.x = b.x < r.x + r.w / 2 ? r.x - b.w / 2 - 0.5 : r.x + r.w + b.w / 2 + 0.5;
 }
 
+/** Lo más alto que trepa un robot de un salto. */
+const HOP = 36;
+/** Con qué envión pasa lo que tiene adelante, o 0 si es muy alto. `pull`: su gravedad. */
+export function hopOver(b: Body, land: Land, pull: number): number {
+  if (!b.wall) return 0;
+  const edge = b.x + b.wall * (b.w / 2 + 2);
+  const tops = land.blocks.filter((r) => edge > r.x && edge < r.x + r.w && r.y < b.y - 0.5 && r.y + r.h > b.y - HOP).map((r) => r.y);
+  const rise = b.y - Math.min(...tops);
+  return tops.length && rise <= HOP ? -Math.sqrt(2 * pull * (rise + 4)) : 0;
+}
+
 /** Hay dónde pisar en `x`, a la altura de `y` o hasta `down` más abajo. */
 export const floorAt = (land: Land, x: number, y: number, down = 30) => [...land.blocks, ...land.ledges].some((r) => x >= r.x && x < r.x + r.w && r.y >= y - 9 && r.y <= y + down);
 

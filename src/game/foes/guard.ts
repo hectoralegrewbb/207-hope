@@ -2,7 +2,7 @@ import { ball, dot, goTo, rand, type G } from "@/core/draw";
 import { PAL } from "@/core/palette";
 import { CANNON_STEPS, GUARD_ANCHOR, cannonArt, flashOf, guardBody, plateArt } from "@/art/robotArt";
 import { keptCanvas } from "@/core/keptCanvas";
-import { createBody, gapAhead, midY, moveBody } from "@/game/body";
+import { blocked, createBody, gapAhead, hopOver, midY, moveBody } from "@/game/body";
 import { onScreen, takeTurn, type Foe, type Hit } from "@/game/foes/foe";
 import { targetOf } from "@/game/foes/target";
 import type { World } from "@/game/world";
@@ -33,6 +33,8 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
   let up = false;
   let stride = rand(s.x) * 20;
   let plate = style.plate;
+  /** Está saltando algo: en el aire no cambia de idea. */
+  let hopping = false;
   /** 1 con la placa arriba, 0 caída para tirar. */
   let guard = 1;
   const reach = style.near + rand(s.x * 3) * 34;
@@ -56,10 +58,12 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
         cool = Math.max(cool, 0.5);
       } else if (phase === "walk") {
         if (dist > 4) dir = dx > 0 ? 1 : -1;
-        const level = Math.abs(midY(aim) - (body.y - GUN_UP)) < 17;
+        // con algo en el medio no tira: se acerca
+        const level = Math.abs(midY(aim) - (body.y - GUN_UP)) < 17 && (dist > style.far || !blocked(w.land, body.x, body.y - GUN_UP, aim.x, body.y - GUN_UP));
         const above = dist < 15 && aim.y < body.y - 24;
         const far = dist > reach || !level;
-        const crowd = w.foes.some((f) => f !== foe && !f.gone && f.kind !== "drone" && f.kind !== "hauler" && Math.sign(f.body.x - body.x) === dir && Math.abs(f.body.x - body.x) < 17 && Math.abs(f.body.y - body.y) < 20);
+        // al que duerme lo pasan de largo
+        const crowd = w.foes.some((f) => f !== foe && !f.gone && !f.asleep && f.kind !== "drone" && f.kind !== "hauler" && Math.sign(f.body.x - body.x) === dir && Math.abs(f.body.x - body.x) < 17 && Math.abs(f.body.y - body.y) < 20);
         if (far && !crowd && dist > 12) goal = dir * style.walk;
         else if (dist < 24 && !aim.boxed) goal = -dir * style.walk * 0.7;
         if (cool <= 0 && (level || above) && dist < style.far && body.grounded && onScreen(w, body.x) && takeTurn(w, foe, aim.mate)) {
@@ -88,9 +92,11 @@ function createTrooper(s: Spawn, style: Style, kind: "guard" | "shield"): Foe {
       if (phase === "walk") guard = goTo(guard, 1, dt * 4);
       // al vacío no se tira
       if (goal && (w.plan.deep || w.water.pools.length) && body.grounded && gapAhead(w.land, body, goal)) goal = body.vx = 0;
+      if (body.grounded) hopping = false;
+      else if (hopping) goal = dir * style.walk;
       body.vx = goTo(body.vx, goal, 420 * dt);
       // los cascotes los sube saltando
-      if (body.wall && body.grounded && phase === "walk" && goal) body.vy = -190;
+      if (body.wall && body.grounded && phase === "walk" && goal) { body.vy = hopOver(body, w.land, 900); hopping = body.vy < 0; }
       const was = body.x;
       moveBody(body, w.land, dt);
       stride += Math.abs(body.x - was);

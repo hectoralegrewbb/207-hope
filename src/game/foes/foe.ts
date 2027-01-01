@@ -30,6 +30,8 @@ export type Foe = {
   /** Adónde va la bala guiada, si no es al medio del cuerpo. */
   weakSpot?: () => Vec;
   onStun?: (w: World) => void;
+  /** Vio la luz: va derecho. */
+  stir?: () => void;
   /** Lo que hace al caer, además de romperse. */
   onEnd?: (w: World) => void;
   /** `x` e `y`, en pantalla, son el centro de los pies. */

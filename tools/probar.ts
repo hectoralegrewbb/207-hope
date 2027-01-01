@@ -26,8 +26,15 @@ type Result = { won: boolean; time: number; deaths: Record<string, number>; wher
 type Tally = { sum: number; dry: number; full: number; n: number; hits: number; helped: number; falls: number };
 
 let shown = false;
+/** El camino hecho. Cuando hay que volver, cuenta lo que desanda, y al final, lo que aguanta. */
+const road = (w: World) => {
+  const { x } = w.gary.body;
+  if (w.fall?.running()) return 5e4 + w.plan.w - x;
+  const phase = w.vigil?.phase ?? "bring";
+  return phase === "bring" ? x : phase === "run" ? 1e4 + w.plan.w - x : phase === "stand" ? 2e4 + w.vigil!.clock * 10 : 9e3;
+};
 /** Lo que avanzó: balizas caídas, robots, daño al jefe y camino hecho. Si no cambia en mucho tiempo, está trabado. */
-const headway = (w: World) => w.stats.robots * 40 + w.foes.reduce((n, f) => n + (f.boss ? (f.boss.full - f.health) * 8 : 0), 0) + w.front.down * 1e5 + (w.fall?.running() ? 5e4 + w.plan.w - w.gary.body.x : w.gary.body.x);
+const headway = (w: World) => w.stats.robots * 40 + w.foes.reduce((n, f) => n + (f.boss ? (f.boss.full - f.health) * 8 : 0), 0) + w.front.down * 1e5 + road(w);
 
 function playOnce(plan: LevelPlan, seed: number, tally: Tally): Result {
   const deaths: Record<string, number> = {};

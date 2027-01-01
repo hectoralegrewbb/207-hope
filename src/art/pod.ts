@@ -32,6 +32,10 @@ export type PodLook = {
   /** Segundos desde el último golpe. */
   sinceHit: number;
   shaking?: boolean;
+  /** Adentro hay una lámpara y nada más: alumbra, pero no late. */
+  lamp?: boolean;
+  /** Solo en la última escena: cuánto se desempañó, de 0 a 1, y lo que se ve. */
+  clear?: { k: number; draw: (g: G, left: number, top: number) => void };
 };
 
 // ---------- la bruma ----------
@@ -50,7 +54,7 @@ const beatAt = (phase: number) => Math.max(0, 1 - Math.abs(phase - 0.12) * 11) +
 const paceOf = ({ power, sinceHit }: PodLook) => PER_SECOND * (power < 0.35 ? 1.9 : sinceHit < 2 ? 1.4 : 1);
 /** En qué parte del latido va, de 0 a 1, y con cuánta fuerza golpea. La luz y el sonido van con esto. */
 export const podPhase = (t: number, look: PodLook) => ((t * paceOf(look)) / FRAMES) % 1;
-export const podBeat = (t: number, look: PodLook) => beatAt(podPhase(t, look));
+export const podBeat = (t: number, look: PodLook) => (look.lamp ? 0 : beatAt(podPhase(t, look)));
 
 const fog = (frame: number, level: number) => baked(`bruma${frame}:${level}`, GLASS.w, GLASS.h, (g) => {
   const a = (frame / FRAMES) * Math.PI * 2;
@@ -73,6 +77,16 @@ const fog = (frame: number, level: number) => baked(`bruma${frame}:${level}`, GL
   }
 });
 
+/** Una lámpara de mano, atada en el medio. */
+function drawLantern(g: G, x: number, y: number, t: number) {
+  dot(g, x, y, PAL.void, GLASS.w, GLASS.h);
+  for (const [r, c] of [[9, PAL.emberDeep], [7, PAL.emberDark], [5, PAL.ember]] as const) for (let j = -r; j <= r; j++) { const half = Math.sqrt(r * r - j * j); const a = Math.max(0, GLASS.w / 2 - half); dot(g, x + a, y + 13 + j, c, Math.min(GLASS.w, half * 2), 1); }
+  dot(g, x + 7, y, PAL.metalDark, 1, 8);
+  dot(g, x + 5, y + 8, PAL.metal, 6, 2);
+  dot(g, x + 5, y + 10, Math.sin(t * 13) > -0.7 ? PAL.emberHot : PAL.emberLight, 6, 6);
+  dot(g, x + 5, y + 16, PAL.metalDark, 6, 2);
+}
+
 /** Rajaduras que se van sumando. La primera es vieja. */
 const CRACKS: [x: number, y: number][][] = [
   [[17, 8], [17, 9], [16, 10], [16, 11], [15, 12], [15, 13]],
@@ -90,8 +104,10 @@ export function drawPod(g: G, x: number, y: number, t: number, look: PodLook) {
   // golpeada o con poca luz, falla
   const flicker = (sinceHit < 0.6 || power < 0.3) && rand(Math.floor(t * 17)) > 0.62 ? 2 : 0;
   const level = clamp(Math.ceil(power * (LEVELS - 1)) - flicker, 0, LEVELS - 1);
-  g.drawImage(fog(Math.floor(podPhase(t, look) * FRAMES), level), left + GLASS.x, top + GLASS.y);
-  for (let i = 0; i < 5; i++) {
+  if (look.lamp) drawLantern(g, left + GLASS.x, top + GLASS.y, t);
+  else g.drawImage(fog(Math.floor(podPhase(t, look) * FRAMES), level), left + GLASS.x, top + GLASS.y);
+  look.clear?.draw(g, left, top);
+  if (!look.lamp) for (let i = 0; i < 5; i++) {
     const k = (t * (0.22 + rand(i) * 0.2) + rand(i * 7)) % 1;
     if (power > 0.12) dot(g, left + 6 + rand(i * 3) * (POD_W - 13) + Math.sin(t * 3 + i) * 1.2, top + POD_H - 4 - k * (GLASS.h - 3), k > 0.8 ? PAL.ember : PAL.emberHot);
   }

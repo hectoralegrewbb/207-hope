@@ -62,7 +62,7 @@ export function createItems(plan: LevelPlan, land: Land): Items {
   function settle(dt: number) {
     for (const c of crates) {
       const r = c.rect;
-      const under = land.blocks.some((b) => b !== r && b.x < r.x + r.w - 1 && b.x + b.w > r.x + 1 && Math.abs(b.y - (r.y + r.h)) < 2);
+      const under = [...land.blocks, ...land.ledges].some((b) => b !== r && b.x < r.x + r.w - 1 && b.x + b.w > r.x + 1 && Math.abs(b.y - (r.y + r.h)) < 2);
       if (!under) r.y += 150 * dt;
     }
   }

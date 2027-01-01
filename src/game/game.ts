@@ -187,6 +187,7 @@ export function startGame(root: HTMLElement) {
     if (mode === "mission") return { title: SUMMARY.mission, big: CAMPAIGN[level + 1].name, note: CAMPAIGN[level + 1].plan ? undefined : SUMMARY.pending };
     const { stats, squad, plan } = world;
     const rows: [string, string][] = [[SUMMARY.time, clockOf(stats.time)], [SUMMARY.robots, String(stats.robots)], plan.capsule ? [SUMMARY.hits, String(stats.capsuleHits)] : [SUMMARY.helped, String(squad.helped)]];
+    if (plan.vigil) return { title: SUMMARY.end, rows: rows.slice(0, 2) };
     if (plan.beacons.length) return { title: SUMMARY.free, big: plan.name, rows };
     // de la nave sale uno solo
     if (plan.farewells) return { title: SUMMARY.escaped, rows: [...rows, [SUMMARY.squad, `1/${plan.mates.length + 1}`]] };
@@ -259,11 +260,17 @@ export function startGame(root: HTMLElement) {
     const hushed = playing && !!fall?.begun() && !fall.running();
     const boss = world.foes.some((f) => f.boss) || !!fall?.running();
     const fighting = playing && !hushed && sinceFoe < CALM_AFTER && !world.lost && world.won < 0;
-    audio.mood({ song: fighting ? (boss ? "boss" : "fight") : "calm", level: hushed || scene ? 0 : fighting ? 2 : 1, open: hushed ? 0 : scene ? 0.4 : mode === "play" || !playing ? 1 : 0.3 });
+    // en el cuarto del fondo, silencio; y al final, la tranquila, aunque estén todos tirando
+    const { vigil } = world;
+    const part = playing && vigil ? vigil.phase : null;
+    const quiet = hushed || part === "rest" || part === "pick" || part === "end";
+    const own = scene?.music?.();
+    const song = part === "stand" ? "calm" : fighting ? (boss ? "boss" : "fight") : "calm";
+    audio.mood({ song, level: own ? own.level : quiet || scene ? 0 : fighting || part === "stand" ? 2 : 1, open: own ? own.open : quiet ? 0 : scene ? 0.4 : mode === "play" || !playing ? 1 : 0.3 });
     // el latido de la cápsula, cuando no hay nadie más haciendo ruido
     const { capsule, gary } = world;
     const now = podPhase(t, { power: powerOf(capsule), sinceHit: capsule.sinceHit });
-    if (now < phase && mode === "play" && !fighting && !world.lost && (inPlay(capsule) || capsule.state === "waiting")) audio.heart(Math.max(0, 1 - Math.abs(capsule.body.x - gary.body.x) / 150));
+    if (now < phase && mode === "play" && !fighting && !world.lost && !world.vigil?.swapped() && (inPlay(capsule) || capsule.state === "waiting")) audio.heart(Math.max(0, 1 - Math.abs(capsule.body.x - gary.body.x) / 150));
     phase = now;
     nextBoom -= dt;
     if (nextBoom > 0 || mode === "load" || scene) return;
@@ -321,11 +328,14 @@ export function startGame(root: HTMLElement) {
   }
 
   function drawPlay(ui: typeof display.ui, touch: boolean) {
-    const pad = touch ? layPad(fit.w, fit.h, fit.bandY + 30, display.fullWidth(), save.moves) : null;
+    // cuando no hay nada que hacer, los botones tampoco están
+    const pad = touch && !world.vigil?.held() ? layPad(fit.w, fit.h, fit.bandY + 30, display.fullWidth(), save.moves) : null;
     input.setZones(pad?.zones ?? [], pad?.stickArea ?? null);
     ui.save();
     ui.translate(0, fit.bandY);
+    ui.globalAlpha = world.vigil?.hud ?? 1;
     pauseAt = drawHud(ui, fit.w, fit.bandH, world, touch, t, `${WORDS.level} ${level + 1}`);
+    ui.globalAlpha = 1;
     if (world.lost && world.lost.age > 0.5) drawTextCentered(ui, LOSSES[world.lost.why], fit.w / 2, Math.round(fit.bandH * 0.4), PAL.bone, 2, PAL.void);
     ui.restore();
     if (pad) drawPad(ui, pad, input.stick, input.held, world);

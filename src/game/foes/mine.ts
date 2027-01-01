@@ -1,7 +1,7 @@
 import { goTo, type G } from "@/core/draw";
 import { flashOf, mineArt } from "@/art/robotArt";
 import { keptCanvas } from "@/core/keptCanvas";
-import { bodiesTouch, createBody, moveBody } from "@/game/body";
+import { bodiesTouch, createBody, hopOver, moveBody } from "@/game/body";
 import type { Foe } from "@/game/foes/foe";
 import { targetOf } from "@/game/foes/target";
 import type { Spawn } from "@/levels/types";
@@ -34,7 +34,7 @@ export function createMine(s: Spawn): Foe {
       } else {
         if (Math.abs(dx) > 6) dir = dx > 0 ? 1 : -1;
         body.vx = goTo(body.vx, dir * RUN, 360 * dt);
-        if (body.wall && body.grounded) body.vy = -205;
+        if (body.wall && body.grounded) body.vy = hopOver(body, w.land, 900);
         if ((Math.abs(dx) < NEAR && Math.abs(aim.y - body.y) < 20) || bodiesTouch(aim, body)) {
           fuse = 0.001;
           w.audio.fuse();

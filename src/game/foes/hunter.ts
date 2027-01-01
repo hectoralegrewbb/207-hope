@@ -108,6 +108,7 @@ export function createHunter(s: Spawn): Foe {
       body.x += body.vx * dt;
       body.y += body.vy * dt;
     },
+    stir() { noticed = 1; hunting = HUNT; },
     draw(g: G, x, y, time) {
       const art = hunterArt(Math.floor(time * 24), foe.stun > 0);
       const img = body.vx < 0 ? art.left : art.right;

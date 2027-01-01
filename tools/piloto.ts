@@ -1,5 +1,5 @@
 import { RIFLE } from "@/game/arsenal";
-import { floorAt } from "@/game/body";
+import { blocked, floorAt, onLedge } from "@/game/body";
 import type { Foe } from "@/game/foes/foe";
 import { NOTHING, type Command, type World } from "@/game/world";
 
@@ -22,6 +22,8 @@ export function createPilot(seed: number, spare = 30) {
   let calm = 0;
   let blockedFor = 0;
   let hold = 0;
+  /** Saltando un hueco: para dónde iba. En el aire no se arrepiente. */
+  let lunge: -1 | 0 | 1 = 0;
   /** La tabla a la que está trepando. */
   let rung: { x: number; y: number; w: number } | null = null;
   /** Cuándo vio cada tiro: recién reacciona un rato después. */
@@ -46,6 +48,13 @@ export function createPilot(seed: number, spare = 30) {
       // primero las consolas que quedaron sin usar, y después adonde la guardan
       const c = w.machines.consoles.find((q) => !q.used && q.plan.x < w.capsule.body.x);
       return { x: c?.plan.x ?? w.capsule.body.x, y: w.plan.ground };
+    }
+    const { vigil } = w;
+    if (vigil) {
+      const { base, shell, stand } = w.plan.vigil!;
+      const door = w.machines.consoles.find((q) => !q.used);
+      if (vigil.phase === "bring") return { x: door && door.plan.x > w.gary.body.x - 60 ? door.plan.x : base, y: w.plan.ground };
+      return { x: vigil.phase === "pick" ? shell : (stand.from + stand.to) / 2, y: w.plan.ground };
     }
     if (w.capsule.state === "adrift" || w.capsule.state === "waiting") return { x: w.plan.capsule!.x, y: w.plan.capsule!.y };
     // una toma que todavía tapa el paso, o la que hace andar el tren
@@ -216,11 +225,15 @@ export function createPilot(seed: number, spare = 30) {
       return c;
     }
     const foe = nearest(w);
+    /** Metido en un charco: de ahí se sale, no se descansa. */
+    const soaked = body.y > w.plan.ground + 4 && w.water.pools.some((p) => body.x > p.plan.from && body.x < p.plan.to);
     calm = foe ? 0 : calm + dt;
     const goal = goalOf(w);
     const fleeing = !!w.fall?.running();
     const climbing = gary.loaded && !!w.water.flood && w.water.flood.age >= 0;
-    const fighting = !!foe && !climbing && !(fleeing && Math.sign(foe.body.x - body.x) !== Math.sign(goal!.x - body.x)) && (Math.abs(foe.body.x - body.x) < 190 || !!w.director.arena());
+    // al que está en otro piso, si no lo tiene justo arriba, lo deja
+    const apart = !!foe && !["drone", "hauler", "hunter", "turret", "keeper", "borer", "walker"].includes(foe.kind) && Math.abs(foe.body.y - body.y) > 24 && !(foe.body.y < body.y && Math.abs(foe.body.x - body.x) < 40);
+    const fighting = !!foe && !climbing && !apart && !(fleeing && Math.sign(foe.body.x - body.x) !== Math.sign(goal!.x - body.x)) && (Math.abs(foe.body.x - body.x) < 190 || !!w.director.arena());
     const hurt = w.squad.grim ? undefined : w.squad.list.find((m) => m.mood === "down" && !m.lost && Math.abs(m.body.x - body.x) < 70 && Math.abs(m.body.y - body.y) < 20);
 
     if (fighting && foe) {
@@ -269,10 +282,12 @@ export function createPilot(seed: number, spare = 30) {
         if (!facing) c.x = dx > 0 ? 1 : -1;
         else if (range > 150) c.x = dx > 0 ? 1 : -1;
         // con ella encima no le sirve retroceder: se da vuelta y tira para el otro lado
-        else if (range < 40 && !gary.loaded) c.x = dx > 0 ? -1 : 1;
+        else if (range < 40 && !gary.loaded && Math.floor(clock * 2) % 2) c.x = dx > 0 ? -1 : 1;
         // desde arriba de algo los tiros le pasan por encima: se acerca
         if (!flat && body.grounded && foe.body.y > body.y + 2) { if (range > 22) c.x = dx > 0 ? 1 : -1; else leap(0.3); }
-        if (flat && range < 185 && facing) {
+        const wall = blocked(w.land, body.x, gunY, foe.body.x, gunY);
+        if (wall) c.x = dx > 0 ? 1 : -1;
+        if (flat && range < 185 && facing && !wall) {
           if (armed && (tough ? breaks : heavy > 1 || gary.ammo > spare) && (gary.mode !== "spread" || range < 90)) shootRifle();
           else c.pistol = true;
           // sin nada que lo atraviese, lo salta y le tira de atrás o de arriba
@@ -295,23 +310,31 @@ export function createPilot(seed: number, spare = 30) {
       const plug = w.machines.sockets.find((s) => s.plugged && (!s.done || w.ride?.started));
       const socket = gary.loaded && goal && w.machines.socketBy(body);
       if (socket && !socket.done) { if (Math.abs(socket.plan.x - body.x) < 12 && body.grounded && hold <= 0) { c.carryPressed = true; hold = 1; } else c.x = socket.plan.x > body.x ? 1 : -1; }
+      else if (w.vigil && gary.loaded && w.machines.near(body)) c.carryPressed = true;
+      else if (w.vigil && gary.loaded && w.vigil.phase === "bring" && Math.abs(goal!.x - body.x) < 12 && body.grounded) { if (hold <= 0) { c.carryPressed = true; hold = 1; } }
+      else if (w.vigil && w.vigil.phase === "stand") c.x = Math.abs(goal!.x - body.x) > 40 ? (goal!.x > body.x ? 1 : -1) : 0;
       else if (plug) c.x = Math.abs(body.x - plug.plan.x + 70) > 20 ? (plug.plan.x - 70 > body.x ? 1 : -1) : 0;
       else if (gary.loaded && w.plan.hatch && body.x > w.plan.water!.flood!.at - 40) climb(w, c, leap);
       else if (!gary.loaded && capsule.state !== "stolen" && (capsule.state === "placed" || capsule.body.x - body.x < 140)) {
         const gap = capsule.body.x - body.x;
-        if (Math.abs(gap) > 12) c.x = gap > 0 ? 1 : -1;
+        if (Math.abs(gap) > (body.grounded ? 18 : 3)) c.x = gap > 0 ? 1 : -1;
+        // quedó arriba de algo: salta a buscarla
+        else if (capsule.body.y < body.y - 20) { c.x = gap > 0 ? 1 : -1; leap(0.45); }
+        else if (capsule.body.y > body.y + 20 && onLedge(body, w.land)) { crouch = 0; c.down = true; c.jumpPressed = true; }
         else if (hold <= 0 && body.grounded) { c.carryPressed = true; hold = 0.4; }
       } else c.x = goal && goal.x < body.x - 8 ? -1 : 1;
       // con poca vida, descansa al lado de la cápsula
-      if (gary.loaded && calm > 1 && (gary.health < 4 || capsule.light < 50) && !w.plan.barrages.some((b) => body.x > b.from - 30 && body.x < b.to)) c.x = 0;
+      if (gary.loaded && calm > 1 && !soaked && (gary.health < 4 || capsule.light < 50) && !w.plan.barrages.some((b) => body.x > b.from - 30 && body.x < b.to)) c.x = 0;
     }
 
     // los huecos se saltan con envión
-    if (c.x && !climbing && w.plan.deep && body.grounded && !floorAt(w.land, body.x + c.x * 9, body.y, 40)) leap(0.42);
+    if (c.x && !climbing && w.plan.deep && body.grounded && !floorAt(w.land, body.x + c.x * 9, body.y, 40)) { leap(0.42); lunge = c.x; }
     // y los charcos contaminados, también
     const wet = c.x && body.grounded && w.water.pools.find((p) => p.y < w.plan.ground + 30 && (c.x > 0 ? p.plan.from - body.x < 11 && p.plan.from > body.x - 4 : body.x - p.plan.to < 11 && p.plan.to < body.x + 4));
-    if (wet) { if (wet.plan.to - wet.plan.from < 60) leap(0.45); else c.x = 0; }
+    if (wet) { if (wet.plan.to - wet.plan.from < 60) { leap(0.45); lunge = c.x; } else c.x = 0; }
     if (flee) c.x = flee as 1 | -1;
+    if (body.grounded && !c.jumpPressed) lunge = 0;
+    else if (lunge) { c.x = lunge; c.up = c.down = false; }
     if (tumble || (flee && roll() > 0.5)) c.rollPressed = true;
     mindMachines(w, c);
     mindTrains(w, c);

@@ -1,6 +1,7 @@
 import { AVENUE } from "@/levels/avenue";
 import { BARRIO } from "@/levels/barrio";
 import { CLOACAS } from "@/levels/cloacas";
+import { FABRICA } from "@/levels/fabrica";
 import { NAVE } from "@/levels/nave";
 import { PLAZA } from "@/levels/plaza";
 import { PUENTE } from "@/levels/puente";
@@ -18,7 +19,7 @@ export const CAMPAIGN: Chapter[] = [
   { name: AVENUE.name, plan: AVENUE },
   { name: SUBTE.name, plan: SUBTE },
   { name: CLOACAS.name, plan: CLOACAS },
-  { name: "La fábrica" },
+  { name: FABRICA.name, plan: FABRICA },
 ];
 
 /** El próximo nivel que ya se puede jugar, o -1. */

@@ -10,4 +10,6 @@ export type Scene = {
   /** De 0 a 1: cuánto se fue a negro. */
   dark: () => number;
   done: () => boolean;
+  /** Cuánta música lleva. Si no dice nada, apenas se oye. */
+  music?: () => { level: 0 | 1 | 2; open: number } | null;
 };

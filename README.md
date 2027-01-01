@@ -2,6 +2,8 @@
 
 Shooter 2D lateral en pixel art, en el mundo de Iluminary, durante la guerra. Gary, del escuadrón 207, tiene una última misión: proteger la última cápsula.
 
+**Jugarlo:** https://hectoralegrewbb.github.io/207-hope/
+
 Qué lleva la cápsula no se muestra ni se nombra hasta el final. Este repositorio es público: lo que adelante la historia no va acá.
 
 ## Probarlo
@@ -11,7 +13,7 @@ npm install
 npm run dev        # http://localhost:8080
 ```
 
-- `npm run build` deja la versión estática en `dist/`, y `npm run build:docs`, en `docs/` para GitHub Pages.
+- `npm run build` deja la versión estática en `dist/`, y `npm run build:docs`, en `docs/`. La página sale de la rama `gh-pages`, que es una copia de `docs/`.
 - `npm run probar` juega todos los niveles solo, sin dibujarlos, y dice si se pueden terminar y dónde se cae más. `npm run probar -- 30 2`: treinta partidas del nivel 2. `npm run probar -- 30 5 3`: del nivel 5, desde el refugio 3.
 - Atajos en la dirección: `?nivel=3` arranca en ese nivel, `?nivel=3&refugio=2` desde ese refugio (en los niveles con balizas, con esa cantidad ya rotas) y `?tactil` fuerza los botones del celular.
 
@@ -40,6 +42,7 @@ Se dispara a los costados, para arriba y, solo en el aire, para abajo. Arriba y 
 | 5 | La avenida | Con la cápsula a cuestas, hasta el subte. Jefe: máquina de guerra |
 | 6 | El subte | Túneles a oscuras, trenes que no paran, tomas de energía y un viaje en tren. Jefe: la tuneladora |
 | 7 | Las cloacas | La corriente se lleva la cápsula y hay que seguir la luz. Cazadores con reflector, agua contaminada, un desagüe y una crecida |
+| 8 | La fábrica | Una planta abandonada, a oscuras y sin hacer ruido, hasta el cuarto del fondo |
 
 Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 
@@ -94,7 +97,7 @@ TypeScript, Vite y Canvas 2D, con el núcleo de Iluminary: la misma paleta, la l
 - `src/game/`: las reglas.
   - `world.ts` (un paso del juego), `combat.ts` (disparar y quién lastima a quién), `gary.ts` (**movimiento y salto**), `arsenal.ts` (**las armas, las balas y qué suelta cada robot**), `shots.ts`, `items.ts`, `director.ts` (quién aparece y cuándo), `barrage.ts` (lo que cae del cielo) y `camera.ts` (**cuánto se mueve la cámara peleando y caminando**).
   - `front.ts` (balizas y faroles), `mates.ts` (**cómo pelean los compañeros**), `capsule.ts` y `pack.ts` (la cápsula y Gary), `fall.ts` (el final del nivel 3).
-  - `machines/` (cintas, prensas, láseres, compuertas, consolas y tomas), `wake.ts` (las luces que se prenden con la cápsula), `trains.ts` (los trenes que pasan), `water.ts` (el canal, lo contaminado y la crecida), `ride.ts` (el que se maneja), `lift.ts` (el montacargas) y `farewells/` (lo que le pasa al escuadrón en la nave, un archivo por cada uno).
+  - `machines/` (cintas, prensas, láseres, compuertas, consolas y tomas), `wake.ts` (las luces que se prenden con la cápsula), `trains.ts` (los trenes que pasan), `water.ts` (el canal, lo contaminado y la crecida), `ride.ts` (el que se maneja), `lift.ts` (el montacargas), `vigil.ts` (lo que solo pasa en el último nivel) y `farewells/` (lo que le pasa al escuadrón en la nave, un archivo por cada uno).
   - `render.ts`, `frontView.ts`, `shipView.ts`, `underView.ts`, `hud.ts`, `touchPad.ts` (**los botones del celular**) y `screens.ts` dibujan; `game.ts` une todo: pantallas, niveles y bucle. `world.ts` no dibuja la escena: por eso se puede probar sin navegador.
 - `src/game/foes/`: un archivo por robot. Para sumar uno: su archivo, su nombre en `RobotKind` y su renglón en `index.ts`.
 - `src/levels/`: los niveles son datos (`types.ts`). Se arman con las piezas de `yard.ts` y el orden está en `index.ts`. Para sumar uno: su archivo y su renglón ahí.

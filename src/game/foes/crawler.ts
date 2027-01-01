@@ -3,7 +3,7 @@ import { keptCanvas } from "@/core/keptCanvas";
 import { PAL } from "@/core/palette";
 import { flashOf } from "@/art/robotArt";
 import { crawlerArt } from "@/art/under/crawlerArt";
-import { createBody, moveBody } from "@/game/body";
+import { createBody, hopOver, moveBody } from "@/game/body";
 import type { Foe } from "@/game/foes/foe";
 import { targetOf } from "@/game/foes/target";
 import type { Spawn } from "@/levels/types";
@@ -51,7 +51,7 @@ export function createCrawler(s: Spawn): Foe {
       } else if (state === "run") {
         dir = dx > 0 ? 1 : -1;
         body.vx = goTo(body.vx, dir * RUN, 420 * dt);
-        if (body.wall && body.grounded) body.vy = -218;
+        if (body.wall && body.grounded) body.vy = hopOver(body, w.land, 980);
         if (Math.abs(dx) < LEAP.from && Math.abs(aim.y - body.y) < 26 && body.grounded && clock > 0.3) { go("wind"); w.audio.charge(); }
       } else if (state === "wind") {
         body.vx = goTo(body.vx, 0, 600 * dt);
