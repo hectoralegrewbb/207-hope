@@ -25,7 +25,11 @@ const NEAR_HEIGHT = 144;
 /** Lo que ocupan los controles abajo del mundo, con el teléfono vertical. */
 const PAD_ROOM = 120;
 
-export function fitScreen(cw: number, ch: number, near: boolean): ScreenFit {
+/** Adentro de un marco, la página puede arrancar midiendo cero: un lienzo vacío no se puede dibujar. */
+const LEAST = 64;
+
+export function fitScreen(screenW: number, screenH: number, near: boolean): ScreenFit {
+  const [cw, ch] = [Math.max(LEAST, screenW), Math.max(LEAST, screenH)];
   const portrait = ch > cw;
   const scale = Math.max(1, Math.floor(Math.min(cw / (portrait ? 260 : 300), ch / 170)));
   const w = Math.min(480, Math.floor(cw / scale));
