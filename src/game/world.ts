@@ -29,9 +29,9 @@ import type { LevelPlan, Sky, Spawn } from "@/levels/types";
 /** El nivel vivo: quién está y qué pasa en cada paso. La pelea está en combat.ts. No dibuja la escena ni sabe de pantallas. */
 
 /** `carryPressed`: el botón de las manos. Carga o apoya la cápsula, y levanta a un compañero. */
-export type Command = Orders & { pistol: boolean; rifle: boolean; riflePressed: boolean; carryPressed: boolean };
+export type Command = Orders & { pistol: boolean; rifle: boolean; carryPressed: boolean };
 /** Las manos quietas. */
-export const NOTHING: Command = { x: 0, up: false, down: false, jump: false, jumpPressed: false, rollPressed: false, pistol: false, rifle: false, riflePressed: false, carryPressed: false };
+export const NOTHING: Command = { x: 0, up: false, down: false, jump: false, jumpPressed: false, rollPressed: false, pistol: false, rifle: false, carryPressed: false };
 /** Por qué se pierde: cayó Gary, se apagó la cápsula o se la llevaron. */
 export type Loss = "gary" | "light" | "stolen";
 /** Carteles cortos; sus textos están en texts.ts. */
@@ -298,10 +298,9 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
     return dry;
   }
 
-  /** Los huecos no matan, pero cuestan: Gary vuelve al último piso firme y los robots no salen más. */
+  /** Los huecos no matan, pero cuestan: Gary y la cápsula vuelven al último piso firme, y los robots no salen más. */
   function sink() {
     const { deep } = plan;
-    if (!deep && !w.water.pools.length) return;
     const splash = (x: number, y: number, ink: string) => {
       effects.fx.burst(x, y, ink, 16, 120, 90);
       effects.dust(x, y, 0, 8);
@@ -315,9 +314,16 @@ export function createWorld(plan: LevelPlan, audio: GameAudio, from: Progress = 
       if (foul !== null) splash(body.x, foul, PAL.rose);
       else if (deep?.made === "water") splash(body.x, deep.y, PAL.waterLight);
       gary.safe = gary.roll = 0;
-      combat.hitGary(1, body.x);
+      // si ahí no había un hueco, se salió del mapa: vuelve, y no le cuesta nada
+      if (deep || foul !== null) combat.hitGary(1, body.x);
       Object.assign(body, { ...shore(), vx: 0, vy: 0 });
       gary.safe = Math.max(gary.safe, 1.5);
+    }
+    // la cápsula nunca se pierde en un pozo
+    if (capsule.state === "placed" && lost(capsule.body)) {
+      if (deep?.made === "water") splash(capsule.body.x, deep.y, PAL.waterLight);
+      Object.assign(capsule.body, { ...shore(), vx: 0, vy: 0, grounded: false });
+      combat.hitCapsule(FALL_WEAR, capsule.body.x, capsule.body.y - 10);
     }
     for (const f of w.foes) {
       if (f.gone || !lost(f.body) || f.kind === "drone" || f.kind === "hauler") continue;

@@ -62,7 +62,8 @@ export function layPad(w: number, h: number, top: number, screenW: number, moves
   const roll = { x: pistol.x - small - 8, y: low - small, w: small, h: small };
   const buttons = { jump, pistol, roll, rifle, carry };
   // se puede tocar un poco afuera del dibujo; los de adelante ganan
-  const grown = (action: Action, r: Rect, by: number): Zone => ({ action, x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
+  // la cápsula está justo arriba de la pistola: el pulgar que se corre tirando no la tiene que soltar
+  const grown = (action: Action, r: Rect, by: number): Zone => ({ action, direct: action === "carry", x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
   const zones = [grown("jump", jump, 2), grown("pistol", pistol, 2), grown("rifle", rifle, 2), grown("carry", carry, 2), grown("roll", roll, 3), grown("rifle", rifle, 8), grown("carry", carry, 8), grown("jump", jump, 9), grown("roll", roll, 9), grown("pistol", pistol, 9)];
   // con el teléfono parado el brazo derecho queda justo arriba del botón de rodar
   if (moves === "cross") {

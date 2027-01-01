@@ -89,6 +89,12 @@ export function expel(b: Body, r: Rect) {
 /** Hay dónde pisar en `x`, a la altura de `y` o hasta `down` más abajo. */
 export const floorAt = (land: Land, x: number, y: number, down = 30) => [...land.blocks, ...land.ledges].some((r) => x >= r.x && x < r.x + r.w && r.y >= y - 9 && r.y <= y + down);
 
+/** Adelante no hay ni piso ni pared: un hueco. Un escalón para arriba no lo es. */
+export const gapAhead = (land: Land, b: Body, dir: number) => {
+  const x = b.x + Math.sign(dir) * 10;
+  return !floorAt(land, x, b.y) && !land.blocks.some((r) => x >= r.x && x < r.x + r.w && r.y < b.y && r.y + r.h > b.y - 4);
+};
+
 /** Está parado sobre una tabla de las que se atraviesan. */
 export const onLedge = (b: Body, land: Land) => b.grounded && land.ledges.some((l) => Math.abs(l.y - b.y) < 0.5 && b.x + b.w / 2 > l.x && b.x - b.w / 2 < l.x + l.w) && !land.blocks.some((r) => Math.abs(r.y - b.y) < 0.5 && b.x + b.w / 2 > r.x && b.x - b.w / 2 < r.x + r.w);
 

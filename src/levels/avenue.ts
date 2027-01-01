@@ -129,5 +129,5 @@ export const AVENUE: LevelPlan = {
   ],
   pickups: [{ kind: "medkit", x: 2300, y: GROUND - 58 }, { kind: "spark", x: 2660, y: GROUND - 58 }, { kind: "ammo", x: 3683, y: GROUND - 34 }, { kind: "ammo", x: 3907, y: GROUND - 34 }],
   checkpoints: [{ x: 880, y: GROUND }, { x: 1464, y: GROUND }, { x: 2090, y: GROUND }, { x: 2800, y: GROUND }, { x: 3500, y: GROUND }],
-  tips: [{ at: 20, text: "drop" }, { at: 300, text: "hands" }, { at: 1700, text: "hauler" }, { at: 2840, text: "barrage" }, { at: 3660, text: "boss" }],
+  tips: [{ at: 20, text: "drop" }, { at: 1700, text: "hauler" }, { at: 2840, text: "barrage" }, { at: 3660, text: "boss" }],
 };

@@ -62,7 +62,7 @@ const rolled: Skin = (_, v) => (v > 0.3 ? { ramp: skin } : null);
 const OWN: Outfit = { coat: olive, pants: canvas, neck: mustard, cuff: rolled, head: { id: "gary", rows: HEAD, inks: HEAD_INKS } };
 
 export type GunHold = { id: WeaponId; grip: Vec; angle: number; tint: Tint; charge: number };
-export type Figure = { pose: Pose; gun: GunHold | null; /** La otra mano va a la correa de la cápsula. */ hauling: boolean; /** Desde el centro de los pies, mirando a la derecha. */ scarf: Vec[] };
+export type Figure = { pose: Pose; gun: GunHold | null; /** Lleva la cápsula: la otra mano va a la correa, salvo que tenga el rifle. */ hauling: boolean; /** Desde el centro de los pies, mirando a la derecha. */ scarf: Vec[] };
 
 function leg(c: Clay, { pants }: Outfit, hip: Vec, knee: Vec, ankle: Vec, toe: Vec, part: number, dark: number) {
   c.limb(hip, knee, 2.25, 1.75, pants, part, dark);
@@ -89,13 +89,14 @@ export function sculpt(c: Clay, side: 1 | -1, { pose, gun, hauling, scarf }: Fig
   const j = solve(pose);
   c.clear(side);
   tail(c, scarf);
-  // la mano de atrás: en el guardamano, en la correa o suelta
+  // la mano de atrás: en el guardamano, en la correa o suelta. La cápsula la sostiene el arnés
   const fore = gun?.id === "rifle" ? toFore("rifle", gun.angle) : null;
-  const farHand = hauling ? { x: j.neck.x + 3.4, y: j.neck.y + 4 } : fore && gun ? { x: gun.grip.x + fore.x, y: gun.grip.y + fore.y } : { x: j.farShoulder.x + pose.farHand.x, y: j.farShoulder.y + pose.farHand.y };
+  const onStrap = hauling && !fore;
+  const farHand = onStrap ? { x: j.neck.x + 3.4, y: j.neck.y + 4 } : fore && gun ? { x: gun.grip.x + fore.x, y: gun.grip.y + fore.y } : { x: j.farShoulder.x + pose.farHand.x, y: j.farShoulder.y + pose.farHand.y };
   // el arnés: del hombro y del cinturón a la cápsula
   if (hauling) for (const from of [{ x: j.neck.x - 1, y: j.neck.y + 1.6 }, { x: j.hip.x - 2, y: j.hip.y - 1 }]) c.limb(from, { x: -3.6, y: from.y + 0.6 }, 0.75, 0.75, strap, LAYER.scarf, 1);
-  const held = arm(c, wear, j.farShoulder, farHand, hauling ? LAYER.collar : LAYER.farArm, 1);
-  if (!fore) fist(c, held, hauling ? LAYER.collar : LAYER.farArm, 1);
+  const held = arm(c, wear, j.farShoulder, farHand, onStrap ? LAYER.collar : LAYER.farArm, 1);
+  if (!fore) fist(c, held, onStrap ? LAYER.collar : LAYER.farArm, 1);
   leg(c, wear, j.farHip, j.farKnee, j.farAnkle, j.farToe, LAYER.farLeg, 1);
   leg(c, wear, j.nearHip, j.nearKnee, j.nearAnkle, j.nearToe, LAYER.nearLeg, 0);
   // el torso: la cadera, la cintura y el pecho se funden en una sola campera

@@ -220,7 +220,7 @@ export function startGame(root: HTMLElement) {
     return {
       x: ((held("right") ? 1 : 0) - (held("left") ? 1 : 0)) as -1 | 0 | 1, up: held("up"), down: held("down"), jump: held("jump"), jumpPressed: input.pressed("jump"),
       rollPressed: input.pressed("roll"),
-      pistol: held("pistol") || (save.auto && isTouch() && foeInLine(world)), rifle: held("rifle"), riflePressed: input.pressed("rifle"), carryPressed: input.pressed("carry"),
+      pistol: held("pistol") || (save.auto && isTouch() && foeInLine(world)), rifle: held("rifle"), carryPressed: input.pressed("carry"),
     };
   }
 

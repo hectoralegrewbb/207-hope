@@ -4,8 +4,8 @@ import type { FoeKind } from "@/levels/types";
 /**
  * Las armas de Gary.
  *
- * Danger: pistola. Balas sin límite, poco daño, se usa con una mano: también con la cápsula a cuestas.
- * Danger Pitfer: rifle. Pide las dos manos y balas, que se juntan de los robots: hasta 100. La bala se adapta: cada robot, al
+ * Danger: pistola. Balas sin límite, poco daño.
+ * Danger Pitfer: rifle. Usa balas, que se juntan de los robots: hasta 100. La bala se adapta: cada robot, al
  * romperse, puede soltar su núcleo, y el rifle pasa a tirar como ese núcleo manda.
  */
 

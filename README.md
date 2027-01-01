@@ -52,7 +52,7 @@ Desde el inicio se puede entrar a cualquiera: es para probar mientras se arma.
 - **El agua.** La que tiene espuma rosa está contaminada: a Gary lo lastima, a los robots no. Un desagüe con su toma la baja. Y cuando crece, hay que subir.
 - **Los reflectores.** Si la luz de un cazador agarra a Gary o a la cápsula, persigue y llama a otros. Agachado, Gary la tapa con el cuerpo y no los ve.
 - **Esquivar.** Mientras rueda, a Gary le pasan los tiros; en el aire puede rodar una vez por salto. Agachado, los tiros derechos le pasan por arriba. Con la cápsula a cuestas también salta, se agacha y esquiva, con una zancada más corta.
-- **La cápsula.** A cuestas da luz, cura a Gary de a poco y ella también se recupera; pero pesa, y solo queda una mano libre, la de la Danger. Apoyada, Gary pelea suelto y con el rifle, pero los robots van por ella. A cuestas recibe los tiros que vienen de atrás.
+- **La cápsula.** A cuestas da luz, cura a Gary de a poco y ella también se recupera; pero pesa: corre y salta menos, y recibe los tiros que vienen de atrás. Con ella encima se tira igual, con las dos armas, y no se suelta sola: la apoya solo su botón. Apoyada, Gary pelea suelto, pero los robots van por ella.
 - **Danger:** pistola, balas sin límite, poco daño.
 - **Danger Pitfer:** rifle de hasta 100 balas, que se juntan de los robots rotos y de las cajas. Con la cápsula a cuestas se carga solo, pero apenas hasta 20.
 - **La bala se adapta.** Algunos robots, al romperse, sueltan su núcleo: el que se levanta cambia la bala del rifle. Lo suelta el primero de cada tipo y después uno de cada tres.

@@ -81,7 +81,7 @@ export function createPilot(seed: number, spare = 30) {
     if (!goal.beacon || Math.abs(dx) > 118 || !level) { c.x = Math.abs(dx) > 6 ? way : 0; return; }
     if (gary.dir !== way) c.x = way;
     else if (Math.abs(dx) < 34) c.x = way === 1 ? -1 : 1;
-    else if (armed && gary.ammo > spare) { c.rifle = true; c.riflePressed = true; }
+    else if (armed && gary.ammo > spare) c.rifle = true;
     else c.pistol = true;
   }
 
@@ -227,12 +227,13 @@ export function createPilot(seed: number, spare = 30) {
       // atrás de la mampara no se puede tirar: sale
       const inCab = !!w.ride?.started && body.x > w.plan.ride!.to - 58 && foe.kind !== "hauler" && foe.body.x < body.x;
       const heavy = w.foes.filter((f) => f.kind !== "drone" && f.body.x > w.view.x - 20 && f.body.x < w.view.x + w.view.w + 20).length;
-      if (gary.loaded && (heavy > 1 || foe.boss || foe.kind === "shield") && body.grounded && hold <= 0) { c.carryPressed = true; hold = 1.5; }
+      // uno de cada dos la apoya para pelear; los otros no la sueltan nunca
+      if (gary.loaded && seed % 4 < 2 && (heavy > 1 || foe.boss || foe.kind === "shield") && body.grounded && hold <= 0) { c.carryPressed = true; hold = 1.5; }
       const dx = foe.body.x - body.x;
       const gunY = body.y - 16;
       const flat = gunY > foe.body.y - foe.body.h - 2 && gunY < foe.body.y + 2;
       const facing = gary.dir === Math.sign(dx);
-      const shootRifle = () => { c.rifle = true; c.riflePressed = !gary.loaded; };
+      const shootRifle = () => { c.rifle = true; };
       if (foe.kind === "borer") fightBorer(w, c, foe, dt, shootRifle, armed);
       else if (foe.kind === "keeper") fightKeeper(w, c, foe, dt, leap, () => { if (armed) shootRifle(); else c.pistol = true; });
       else if (foe.kind === "drone" || foe.kind === "hauler" || foe.kind === "hunter") {
@@ -264,16 +265,17 @@ export function createPilot(seed: number, spare = 30) {
         const breaks = gary.mode === "pierce" || gary.mode === "blast" || gary.mode === "pulse";
         if (!facing) c.x = dx > 0 ? 1 : -1;
         else if (range > 150) c.x = dx > 0 ? 1 : -1;
-        else if (range < 40) c.x = dx > 0 ? -1 : 1;
+        // con ella encima no le sirve retroceder: se da vuelta y tira para el otro lado
+        else if (range < 40 && !gary.loaded) c.x = dx > 0 ? -1 : 1;
         // desde arriba de algo los tiros le pasan por encima: se acerca
-        if (!flat && body.grounded && foe.body.y > body.y + 2 && range > 22) c.x = dx > 0 ? 1 : -1;
+        if (!flat && body.grounded && foe.body.y > body.y + 2) { if (range > 22) c.x = dx > 0 ? 1 : -1; else leap(0.3); }
         if (flat && range < 185 && facing) {
-          if (!gary.loaded && armed && (tough ? breaks : heavy > 1 || gary.ammo > spare) && (gary.mode !== "spread" || range < 90)) shootRifle();
+          if (armed && (tough ? breaks : heavy > 1 || gary.ammo > spare) && (gary.mode !== "spread" || range < 90)) shootRifle();
           else c.pistol = true;
           // sin nada que lo atraviese, lo salta y le tira de atrás o de arriba
           if (tough && !(armed && breaks) && range < 60) { c.x = dx > 0 ? 1 : -1; leap(0.4); }
         }
-        if (!body.grounded && range < 12 && foe.body.y > body.y) { c.down = true; c.pistol = true; }
+        if (!body.grounded && range < 14 && foe.body.y > body.y) { c.x = range > 4 ? (dx > 0 ? 1 : -1) : 0; c.down = true; c.pistol = true; c.rifle = false; }
       }
       if (inCab) { c.x = -1; c.down = false; crouch = 0; }
       // la cápsula no se descuida

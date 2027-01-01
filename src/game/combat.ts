@@ -182,12 +182,12 @@ export function createCombat(w: World, setDown: () => void): Combat {
     dry = Math.max(0, dry - dt);
     const gun = RIFLE[gary.mode];
     const enough = gary.ammo >= gun.cost;
-    // el rifle pide las dos manos: si la lleva encima, primero la apoya
-    if (c.riflePressed && gary.loaded && enough) setDown();
     if (gary.roll > 0 || gary.cool > 0) return;
-    if (c.rifle && (!gary.loaded || c.riflePressed)) {
-      if (!gary.loaded) { gary.weapon = "rifle"; gary.rifleOut = RIFLE_STAYS; }
-      if (enough && !gary.loaded) {
+    // la cápsula va en la espalda: tirar, con lo que sea, no la suelta nunca
+    if (c.rifle) {
+      gary.weapon = "rifle";
+      gary.rifleOut = RIFLE_STAYS;
+      if (enough) {
         gary.ammo -= gun.cost;
         fire(gun);
         audio.rifle(gary.mode);

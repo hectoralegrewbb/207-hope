@@ -4,8 +4,11 @@
  */
 
 export type Action = "left" | "right" | "up" | "down" | "jump" | "roll" | "pistol" | "rifle" | "carry" | "pause" | "confirm" | "back";
-/** Un botón táctil. Las esquinas de la cruz valen por dos. `cross`: es de la cruz; el dedo no se desliza de ahí a los otros. */
-export type Zone = { action: Action; more?: Action; cross?: boolean; x: number; y: number; w: number; h: number };
+/**
+ * Un botón táctil. Las esquinas de la cruz valen por dos. `cross`: es de la cruz; el dedo no se desliza de ahí a los otros.
+ * `direct`: hay que apoyar el dedo ahí; si llega corriéndose desde otro, no cuenta.
+ */
+export type Zone = { action: Action; more?: Action; cross?: boolean; direct?: boolean; x: number; y: number; w: number; h: number };
 type Area = { x: number; y: number; w: number; h: number };
 
 const KEYMAP: Record<string, Action[]> = {
@@ -138,7 +141,7 @@ export function createInput(area: HTMLElement, toLogical: (clientX: number, clie
     const was = fingers.get(e.pointerId);
     if (!was) return;
     const zone = zones.find((z) => inside(p, z) && !!z.cross === !!was.cross);
-    if (zone && zone !== was) press(e.pointerId, zone);
+    if (zone && zone !== was && !zone.direct) press(e.pointerId, zone);
   });
   const lift = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
